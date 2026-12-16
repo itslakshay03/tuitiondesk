@@ -16,6 +16,9 @@
   var routes = ["dashboard", "students", "fees", "reminders", "settings"];
   var SIGNED_OUT_HASH = "#/signin";
   var session = { signedIn: false };
+  // While a modal, the student drawer or the phone menu is open, the page behind
+  // it is pinned: locked, y is where it was, so closing puts it back exactly.
+  var scrollLock = { locked: false, y: 0 };
 
   // We restore scroll positions ourselves, per history entry. The browser's own
   // attempt fights ours and lands the page half way down after Back.
@@ -82,6 +85,7 @@
   function syncNav() {
     syncScrim();
     document.body.classList.toggle("nav-open", !!ui.navOpen);
+    syncScrollLock();
   }
 
   // Same markup in, same markup out: the sidebar and topbar stay put while only
@@ -158,7 +162,7 @@
   }
 
   function renderModal() {
-    if (!ui.modal) { modalRoot.innerHTML = ""; return; }
+    if (!ui.modal) { modalRoot.innerHTML = ""; syncScrollLock(); return; }
     var html = "";
     if (ui.modal.type === "student") html = D.modalStudent({ db: db(), ui: ui }, ui.modal.id);
     else if (ui.modal.type === "payment") html = D.modalPayment({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth);
@@ -169,11 +173,50 @@
     if (focusEl && window.matchMedia("(min-width: 721px)").matches) {
       setTimeout(function () { try { focusEl.focus(); } catch (e) {} }, 40);
     }
+    syncScrollLock();
   }
 
   function renderDrawer() {
-    if (!ui.drawerStudentId) { drawerRoot.innerHTML = ""; return; }
+    if (!ui.drawerStudentId) { drawerRoot.innerHTML = ""; syncScrollLock(); return; }
     drawerRoot.innerHTML = D.drawer({ db: db(), ui: ui }, ui.drawerStudentId);
+    syncScrollLock();
+  }
+
+  /* ---------------- overlay scroll lock ---------------- */
+
+  function overlayOpen() {
+    return !!(ui.modal || ui.drawerStudentId || ui.navOpen);
+  }
+
+  // Pin the body where it is. The scrollbar's width is added back as padding so
+  // nothing shifts sideways when the scrollbar goes away.
+  function lockBackground() {
+    if (scrollLock.locked) return;
+    scrollLock.y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var gap = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+    document.documentElement.classList.add("scroll-locked");
+    document.body.classList.add("scroll-locked");
+    document.body.style.top = (-scrollLock.y) + "px";
+    if (gap) document.body.style.paddingRight = gap + "px";
+    scrollLock.locked = true;
+  }
+
+  function unlockBackground() {
+    if (!scrollLock.locked) return;
+    var y = scrollLock.y;
+    scrollLock.locked = false;
+    document.documentElement.classList.remove("scroll-locked");
+    document.body.classList.remove("scroll-locked");
+    document.body.style.top = "";
+    document.body.style.paddingRight = "";
+    try { window.scrollTo(0, y); } catch (err) { /* ignore */ }
+  }
+
+  // Called after every change to a modal, the drawer or the phone menu, so any
+  // way of closing one (button, backdrop, Escape, Back) unlocks the page.
+  function syncScrollLock() {
+    if (overlayOpen()) lockBackground();
+    else unlockBackground();
   }
 
   function refreshTables() {
@@ -204,6 +247,7 @@
   function hashFor(route) { return "#/" + route; }
 
   function currentScroll() {
+    if (scrollLock.locked) return scrollLock.y;
     return window.pageYOffset || document.documentElement.scrollTop || 0;
   }
 
@@ -250,6 +294,7 @@
     drawerRoot.innerHTML = "";
     toastStack.innerHTML = "";
     document.body.classList.remove("nav-open");
+    unlockBackground();
   }
 
   // The sign-in boundary. The signed-in route is replaced in history, not pushed,
@@ -259,6 +304,7 @@
     clearViewState();
     setUrl("replace", "signin");
     TDAuth.render("signin");
+    try { window.scrollTo(0, 0); } catch (err) { /* ignore */ }
   }
 
   function navigate(route, opts) {
