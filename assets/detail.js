@@ -115,6 +115,10 @@
               '<button class="btn" type="button" data-action="send-reset-email">Email me a password reset</button>' +
               '<button class="btn" type="button" data-action="sign-out">Sign out</button>' +
             "</div>" +
+            '<div class="row">' +
+              '<button class="btn btn-ghost" type="button" data-action="privacy">Privacy &amp; terms</button>' +
+              '<button class="btn btn-danger" type="button" data-action="delete-account">Delete my account</button>' +
+            "</div>" +
           "</div>" +
         "</article>" +
 
@@ -354,6 +358,45 @@
       '<div class="sheet">' + inner + "</div></body></html>";
   }
 
+
+  /* ---------------- privacy & terms ---------------- */
+
+  function privacySection(title, body) {
+    return '<section class="privacy-block"><h4>' + esc(title) + "</h4>" + body + "</section>";
+  }
+
+  function privacyMarkup() {
+    return '<div class="privacy">' +
+      privacySection("What is stored", "<p>Your email address and a password (stored as a hash, never readable). Whatever you type in Settings: your name, centre name, UPI ID and reminder line.</p>" +
+        "<p>For each student: name, class, batch, parent name, phone, joining date and monthly fee. For each payment: fee month, amount, date, method and note.</p>") +
+      privacySection("Where it lives", "<p>In a Postgres database run by Supabase, in the Asia-Pacific region. The app itself is a static page; it holds no data of its own.</p>" +
+        "<p>Your browser keeps a sign-in token so you stay logged in. Signing out removes it from this device.</p>") +
+      privacySection("Who can see it", "<p>Only your account. Every row is tied to your account ID, and the database refuses any read or write from a different account, even if someone had the app's public key.</p>" +
+        "<p>The person who runs this app can reach the database as an administrator for support and maintenance. They do not read teacher records unless you ask them to.</p>") +
+      privacySection("What is not done", "<p>No analytics, no advertising, no selling or sharing data with anyone. The app does not collect fees, does not move money and does not send messages: the WhatsApp button only opens WhatsApp on your own phone with the text ready.</p>") +
+      privacySection("Getting your data out", "<p>Settings has Students CSV, Payments CSV and a full JSON backup. Take one whenever you like; it is your data.</p>") +
+      privacySection("Deleting it", "<p>Delete a single student and their payment history with the bin icon on the Students page.</p>" +
+        "<p>To remove everything, including the login itself, use <strong>Delete my account</strong> in Settings. That is immediate and cannot be undone.</p>") +
+      privacySection("Terms in one breath", "<p>TuitionDesk is a record-keeping tool. It shows what you enter and nothing more, so keep your own backups. It comes as is, without warranty, and fees, refunds and reminders are between you and the families you teach.</p>") +
+      '<p class="small muted">Questions about your data? Ask the person who set up your account.</p>' +
+    "</div>";
+  }
+
+  function openPrivacy() {
+    var root = document.getElementById("modal-root");
+    if (!root) return;
+    root.innerHTML = '<div class="modal-backdrop" data-action="close-modal">' +
+      '<div class="modal wide" role="dialog" aria-modal="true" aria-label="Privacy and terms">' +
+        '<div class="modal-head"><div><h3>Privacy &amp; terms</h3><p>Plain language, no fine print</p></div>' +
+          '<button class="btn btn-icon btn-ghost" type="button" data-action="close-modal" aria-label="Close">' + icons.close + "</button></div>" +
+        '<div class="modal-body">' + privacyMarkup() + "</div>" +
+        '<div class="modal-foot"><button class="btn btn-primary" type="button" data-action="close-modal">Close</button></div>' +
+      "</div></div>";
+    root.querySelector(".modal-backdrop").addEventListener("click", function (event) {
+      if (event.target === event.currentTarget) root.innerHTML = "";
+    });
+  }
+
   window.TDDetail = {
     DEFAULT_TEMPLATE: DEFAULT_TEMPLATE,
     reminderMessage: reminderMessage,
@@ -367,6 +410,8 @@
     modalConfirm: modalConfirm,
     receiptMarkup: receiptMarkup,
     standaloneReceiptHTML: standaloneReceiptHTML,
-    settings: settings
+    settings: settings,
+    openPrivacy: openPrivacy,
+    privacyMarkup: privacyMarkup
   };
 })();

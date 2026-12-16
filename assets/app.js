@@ -485,6 +485,32 @@
         break;
       }
 
+      case "privacy": TDDetail.openPrivacy(); break;
+
+      case "delete-account":
+        openModal({
+          type: "confirm", kind: "delete-account", danger: true,
+          title: "Delete your account?",
+          sub: TDCloud.email(),
+          message: "This deletes your login and every student and payment in this account, permanently. There is no undo. Download a backup first if you might want the records later.",
+          confirmLabel: "Delete everything"
+        });
+        break;
+
+      case "confirm-delete-account": {
+        closeModal();
+        toast("Deleting your account…", "info");
+        try {
+          await TDStore.deleteAccount();
+          T.setDB(T.emptyDB());
+          TDAuth.render("signin");
+          toast("Account deleted. Your data is gone.", "ok");
+        } catch (err) {
+          toast(errorText(err), "err");
+        }
+        break;
+      }
+
       case "reload": start(); break;
 
       case "export-students": exportStudents(); break;
@@ -621,6 +647,15 @@
   function bootApp() {
     if (!window.TDCloud || !TDCloud.configured()) { configMissing(); return; }
     var redirect = TDCloud.absorbRedirect();
+    if (redirect && redirect.tokenHash) {
+      TDCloud.verifyTokenHash(redirect.tokenHash, redirect.type || "recovery").then(function () {
+        if (redirect.type === "recovery") TDAuth.startWithRecovery();
+        else start();
+      }).catch(function (err) {
+        TDAuth.startWithError((err && err.message) || "That link has expired. Ask for a new one.");
+      });
+      return;
+    }
     if (redirect && redirect.type === "recovery") { TDAuth.startWithRecovery(); return; }
     if (redirect && redirect.error) {
       TDAuth.startWithError(decodeURIComponent(String(redirect.error).replace(/\+/g, " ")));

@@ -25,7 +25,8 @@
           '<div><div class="auth-name">TuitionDesk</div><div class="auth-sub">Fee manager for tuition teachers</div></div>' +
         "</div>" +
         inner +
-        '<p class="auth-foot">Your students and fees stay private to your account. Nobody else can see them.</p>' +
+        '<p class="auth-foot">Your students and fees stay private to your account. Nobody else can see them. ' +
+          '<button class="link-btn auth-foot-link" type="button" data-action="privacy">Privacy &amp; terms</button></p>' +
       "</div>" +
     "</div>";
   }

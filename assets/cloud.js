@@ -208,6 +208,18 @@
     store(null);
   }
 
+  // Emailed links carry a token_hash (not a redirect). Swap it for a session.
+  async function verifyTokenHash(tokenHash, type) {
+    var data = await authRequest("/auth/v1/verify", {
+      body: { token_hash: tokenHash, type: type || "recovery" }
+    });
+    var next = normalise(data);
+    if (!next) throw new Error("That link has expired. Ask for a new one.");
+    store(next);
+    await fillUser();
+    return next;
+  }
+
   async function sendReset(emailAddress) {
     var redirect = window.location.origin + window.location.pathname;
     await authRequest("/auth/v1/recover", { body: { email: emailAddress, gotrue_meta_security: {}, redirect_to: redirect } });
@@ -230,11 +242,11 @@
   // #/route hashes keep working.
   function absorbRedirect() {
     var hash = String(window.location.hash || "");
-    if (hash.indexOf("access_token=") === -1 && hash.indexOf("error_description=") === -1) return null;
+    if (hash.indexOf("access_token=") === -1 && hash.indexOf("error_description=") === -1 && hash.indexOf("token_hash=") === -1) return null;
     var params = new URLSearchParams(hash.replace(/^#/, ""));
     var type = params.get("type");
     var errorDescription = params.get("error_description");
-    var result = { type: type, error: errorDescription || null };
+    var result = { type: type, error: errorDescription || null, tokenHash: params.get("token_hash") || "" };
     if (params.get("access_token")) {
       store({
         access_token: params.get("access_token"),
@@ -408,6 +420,11 @@
       return settingsFromRow((rows || [])[0] || {});
     },
 
+    async deleteAccount() {
+      await rest("/rpc/delete_my_account", { method: "POST", body: {} });
+      store(null);
+    },
+
     async loadDemo() {
       await rest("/rpc/load_demo_data", { method: "POST", body: {} });
       return Store.load();
@@ -472,6 +489,7 @@
     signUp: signUp,
     signOut: signOut,
     sendReset: sendReset,
+    verifyTokenHash: verifyTokenHash,
     updatePassword: updatePassword,
     user: user,
     userId: userId,

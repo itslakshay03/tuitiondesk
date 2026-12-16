@@ -646,3 +646,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.7px; }
 
 .boot-err { text-align: center; padding: 0 22px; }
 .boot-err .btn { margin-top: 6px; }
+
+/* ---------------- privacy & terms ---------------- */
+
+.privacy { display: grid; gap: 16px; }
+.privacy-block h4 { font-size: 13.5px; font-weight: 700; margin: 0 0 4px; letter-spacing: -.01em; }
+.privacy-block p { font-size: 13px; line-height: 1.62; color: var(--text-2); margin: 0 0 6px; }
+.privacy-block p:last-child { margin-bottom: 0; }
+.auth-foot-link { display: inline; font-size: 11.5px; font-weight: 600; margin-left: 4px; }
