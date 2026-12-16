@@ -154,13 +154,13 @@
   // without them is cleared. Typing switches this off for that form.
   function guardAgainstAutofill() {
     var token = ++guardToken;
+    var stopAt = Date.now() + 10000;
     formTouched = false;
-    [0, 120, 400, 900].forEach(function (delay) {
-      setTimeout(function () {
-        if (token !== guardToken || formTouched) return;
-        clearFields();
-      }, delay);
-    });
+    (function tick() {
+      if (token !== guardToken || formTouched) return;
+      clearFields();
+      if (Date.now() < stopAt) setTimeout(tick, 400);
+    })();
   }
 
   ["input", "keydown", "paste"].forEach(function (name) {
