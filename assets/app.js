@@ -14,6 +14,14 @@
 
   var ui = T.ui;
   var routes = ["dashboard", "students", "fees", "reminders", "settings"];
+  var SIGNED_OUT_HASH = "#/signin";
+  var session = { signedIn: false };
+
+  // We restore scroll positions ourselves, per history entry. The browser's own
+  // attempt fights ours and lands the page half way down after Back.
+  try {
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+  } catch (err) { /* older browsers: nothing to turn off */ }
 
   function db() { return T.getDB(); }
 
@@ -60,12 +68,77 @@
     return V.viewDashboard(s);
   }
 
-  function render() {
-    var s = { db: db(), ui: ui };
-    appEl.innerHTML = V.shell(s, contentFor(ui.route));
+  function syncScrim() {
+    var scrim = appEl.querySelector(".nav-scrim");
+    if (ui.navOpen && !scrim) {
+      appEl.insertAdjacentHTML("afterbegin", '<div class="nav-scrim" data-action="close-nav"></div>');
+    } else if (!ui.navOpen && scrim) {
+      scrim.remove();
+    }
+  }
+
+  // Opening and closing the phone menu must not rebuild the sidebar: the slide
+  // is a CSS transition on that element, and a fresh element would jump.
+  function syncNav() {
+    syncScrim();
     document.body.classList.toggle("nav-open", !!ui.navOpen);
+  }
+
+  // Same markup in, same markup out: the sidebar and topbar stay put while only
+  // the page body changes, so nothing flashes or jumps. Chrome is rebuilt only
+  // when it really changed, and a focused nav item keeps its focus.
+  var chromeCache = { side: "", head: "" };
+
+  function renderChrome(s) {
+    var sideHtml = V.sidebar(s);
+    var headHtml = V.topbar(s);
+    var focused = document.activeElement;
+    var navKey = focused && focused.getAttribute ? focused.getAttribute("data-nav") : null;
+    if (sideHtml !== chromeCache.side) {
+      var side = appEl.querySelector("#sidebar");
+      if (side) side.outerHTML = sideHtml;
+      chromeCache.side = sideHtml;
+    }
+    if (headHtml !== chromeCache.head) {
+      var head = appEl.querySelector(".topbar");
+      if (head) head.outerHTML = headHtml;
+      chromeCache.head = headHtml;
+    }
+    if (navKey) {
+      var again = appEl.querySelector('.nav-item[data-nav="' + navKey + '"]');
+      if (again) { try { again.focus({ preventScroll: true }); } catch (err) { again.focus(); } }
+    }
+  }
+
+  // opts.routeChange: this render is a page change, so the content plays its
+  // short entrance animation. opts.scroll: where to land ("top" or a number).
+  function render(opts) {
+    var options = opts || {};
+    if (!signedIn()) { showSignIn(); return; }
+    var s = { db: db(), ui: ui };
+    if (!appEl.querySelector("#sidebar")) {
+      appEl.innerHTML = V.shell(s, contentFor(ui.route));
+      chromeCache.side = "";
+      chromeCache.head = "";
+    } else {
+      renderChrome(s);
+      var main = document.getElementById("main");
+      if (main) main.innerHTML = contentFor(ui.route);
+    }
+    syncNav();
+    var contentEl = document.getElementById("main");
+    if (contentEl) {
+      contentEl.classList.toggle("route-in", !!options.routeChange);
+      if (options.routeChange) {
+        window.clearTimeout(contentEl._riseTimer);
+        contentEl._riseTimer = window.setTimeout(function () {
+          contentEl.classList.remove("route-in");
+        }, 420);
+      }
+    }
     renderModal();
     renderDrawer();
+    if (options.scroll !== undefined) applyScroll(options.scroll);
   }
 
   function renderModal() {
@@ -106,19 +179,112 @@
 
   /* ---------------- navigation ---------------- */
 
-  function navigate(route) {
+  // May this page show the app at all? Signing out drops the session in TDCloud,
+  // so a route left behind in history can never render app content again.
+  function signedIn() {
+    return session.signedIn && !!(window.TDCloud && TDCloud.hasSession());
+  }
+
+  function hashFor(route) { return "#/" + route; }
+
+  function currentScroll() {
+    return window.pageYOffset || document.documentElement.scrollTop || 0;
+  }
+
+  function setUrl(mode, route) {
+    var url = route === "signin" ? SIGNED_OUT_HASH : hashFor(route);
+    var state = { route: route, scroll: mode === "replace" ? currentScroll() : 0 };
+    try {
+      if (mode === "replace") window.history.replaceState(state, "", url);
+      else window.history.pushState(state, "", url);
+    } catch (err) {
+      window.location.hash = url;
+    }
+  }
+
+  // Remember where the page was, on the entry being left, so Back can return there.
+  function rememberScroll() {
+    try {
+      window.history.replaceState({ route: ui.route, scroll: currentScroll() }, "",
+        window.location.hash || hashFor(ui.route));
+    } catch (err) { /* the entry keeps its old state; nothing breaks */ }
+  }
+
+  function applyScroll(target) {
+    var y = target === "top" ? 0 : Number(target) || 0;
+    window.requestAnimationFrame(function () {
+      try { window.scrollTo(0, y); } catch (err) { /* ignore */ }
+    });
+  }
+
+  // Nothing a signed-out visitor must not see: data, modal, drawer, filters, route.
+  function clearViewState() {
+    T.setDB(T.emptyDB());
+    ui.route = "dashboard";
+    ui.feeMonth = T.currentMonthKey();
+    ui.search = "";
+    ui.classFilter = "";
+    ui.batchFilter = "";
+    ui.statusFilter = "";
+    ui.showArchived = false;
+    ui.navOpen = false;
+    ui.modal = null;
+    ui.drawerStudentId = null;
+    modalRoot.innerHTML = "";
+    drawerRoot.innerHTML = "";
+    toastStack.innerHTML = "";
+    document.body.classList.remove("nav-open");
+  }
+
+  // The sign-in boundary. The signed-in route is replaced in history, not pushed,
+  // so Back leaves the app behind instead of walking into a page of it.
+  function showSignIn() {
+    session.signedIn = false;
+    clearViewState();
+    setUrl("replace", "signin");
+    TDAuth.render("signin");
+  }
+
+  function navigate(route, opts) {
+    var options = opts || {};
+    if (!signedIn()) { showSignIn(); return; }
     if (routes.indexOf(route) === -1) route = "dashboard";
+    var sameRoute = route === ui.route && !options.force;
     ui.route = route;
     ui.navOpen = false;
-    if (window.location.hash !== "#/" + route) {
-      window.location.hash = "#/" + route;
+    if (sameRoute) {
+      if (window.location.hash !== hashFor(route)) setUrl("replace", route);
+      render({ scroll: "top" });
+      return;
     }
-    render();
+    rememberScroll();
+    setUrl(options.replace ? "replace" : "push", route);
+    render({ routeChange: true, scroll: "top" });
   }
 
   function routeFromHash() {
     var hash = String(window.location.hash || "").replace(/^#\/?/, "").split("?")[0];
-    return routes.indexOf(hash) !== -1 ? hash : "dashboard";
+    return routes.indexOf(hash) !== -1 ? hash : "";
+  }
+
+  // Back, Forward, a typed hash and a stale entry all arrive here first. A
+  // signed-out visitor never gets past the session check.
+  function syncFromLocation() {
+    if (!signedIn()) { showSignIn(); return; }
+    var route = routeFromHash();
+    if (!route) {
+      // Not one of our pages (a skip link, or the sign-in boundary): put the URL
+      // back to the page actually on screen.
+      if (window.location.hash !== hashFor(ui.route)) setUrl("replace", ui.route);
+      return;
+    }
+    if (route === ui.route) return;
+    ui.route = route;
+    ui.navOpen = false;
+    ui.modal = null;
+    ui.drawerStudentId = null;
+    var state = window.history.state;
+    render({ routeChange: true, scroll: state && typeof state.scroll === "number" ? state.scroll : 0 });
   }
 
   /* ---------------- actions ---------------- */
@@ -340,8 +506,8 @@
     var month = el.getAttribute("data-month");
 
     switch (action) {
-      case "toggle-nav": ui.navOpen = !ui.navOpen; render(); break;
-      case "close-nav": ui.navOpen = false; render(); break;
+      case "toggle-nav": ui.navOpen = !ui.navOpen; syncNav(); break;
+      case "close-nav": ui.navOpen = false; syncNav(); break;
       case "toggle-theme": setTheme(db().settings.theme === "dark" ? "light" : "dark"); break;
       case "theme-light": setTheme("light"); break;
       case "theme-dark": setTheme("dark"); break;
@@ -551,8 +717,8 @@
       case "confirm-sign-out": {
         closeModal();
         try { await TDCloud.signOut(); } catch (err) { /* already signed out */ }
-        T.setDB(T.emptyDB());
-        TDAuth.render("signin");
+        showSignIn();
+        toast("Signed out.", "info");
         break;
       }
 
@@ -585,8 +751,7 @@
         toast("Deleting your account…", "info");
         try {
           await TDStore.deleteAccount();
-          T.setDB(T.emptyDB());
-          TDAuth.render("signin");
+          showSignIn();
           toast("Account deleted. Your data is gone.", "ok");
         } catch (err) {
           toast(errorText(err), "err");
@@ -693,15 +858,8 @@
     }
   });
 
-  window.addEventListener("hashchange", function () {
-    var route = routeFromHash();
-    if (route !== ui.route) { ui.route = route; render(); }
-  });
-
-  window.addEventListener("popstate", function () {
-    var route = routeFromHash();
-    if (route !== ui.route) { ui.route = route; render(); }
-  });
+  window.addEventListener("hashchange", syncFromLocation);
+  window.addEventListener("popstate", syncFromLocation);
 
   /* ---------------- boot ---------------- */
 
@@ -709,13 +867,25 @@
     appEl.innerHTML = '<div class="boot"><div class="boot-mark" aria-hidden="true"></div><p>Loading TuitionDesk…</p></div>';
     try {
       var data = await TDStore.load();
+      session.signedIn = true;
       T.setDB(data);
       T.applyTheme(data.settings.theme || TDCloud.localTheme() || "light");
-      ui.route = routeFromHash();
+      var wanted = routeFromHash() || "dashboard";
+      ui.route = wanted;
       ui.feeMonth = T.currentMonthKey();
-      render();
+      ui.search = "";
+      ui.classFilter = "";
+      ui.batchFilter = "";
+      ui.statusFilter = "";
+      ui.showArchived = false;
+      ui.modal = null;
+      ui.drawerStudentId = null;
+      ui.navOpen = false;
+      setUrl("replace", wanted);
+      render({ routeChange: true, scroll: 0 });
     } catch (err) {
-      if (err && err.status === 401) { TDAuth.render("signin"); return; }
+      session.signedIn = false;
+      if (err && err.status === 401) { showSignIn(); return; }
       appEl.innerHTML = '<div class="boot boot-err"><p><strong>Could not load your data.</strong></p>' +
         '<p class="small muted">' + T.esc(errorText(err)) + '</p>' +
         '<button class="btn btn-primary" type="button" data-action="reload">Try again</button></div>';
@@ -744,8 +914,8 @@
       TDAuth.startWithError(decodeURIComponent(String(redirect.error).replace(/\+/g, " ")));
       return;
     }
-    TDCloud.restoreSession().then(function (signedIn) {
-      if (signedIn) start(); else TDAuth.render("signin");
+    TDCloud.restoreSession().then(function (hasSession) {
+      if (hasSession) start(); else showSignIn();
     });
   }
 

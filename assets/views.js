@@ -68,8 +68,7 @@
   }
 
   function shell(state, content) {
-    var scrim = state.ui.navOpen ? '<div class="nav-scrim" data-action="close-nav"></div>' : "";
-    return scrim + sidebar(state) +
+    return sidebar(state) +
       '<div class="main">' + topbar(state) + '<main class="content" id="main">' + content + "</main></div>";
   }
 
@@ -270,6 +269,8 @@
   window.TDViews = {
     NAV: NAV,
     shell: shell,
+    sidebar: sidebar,
+    topbar: topbar,
     viewDashboard: viewDashboard,
     barChart: barChart,
     donut: donut,
