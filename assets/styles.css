@@ -523,7 +523,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.7px; }
 }
 
 @media (max-width: 560px) {
-  .tbl td.actions .btn svg { display: none; }
+  .tbl td.actions .btn span { display: inline; }
+  .tbl td.actions .btn:has(span) svg { display: none; }
   .tbl td.actions .btn { padding: 6px 10px; font-size: 12.2px; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stat-value { font-size: 19px; }
