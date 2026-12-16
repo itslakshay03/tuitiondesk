@@ -1,0 +1,52 @@
+# TuitionDesk
+
+A fee management dashboard for private tuition teachers and small coaching centres. Track students, record monthly fees, print receipts, send WhatsApp reminders and export your records.
+
+**Live demo:** https://tuitiondesk.netlify.app — open it, no sign-up needed.
+
+## What it does
+
+- **Dashboard** — total students, expected fees, collected, pending, paid/unpaid counts and collection rate for the selected month, a 6-month collection bar chart, a paid-vs-pending donut, recent payments and overdue students.
+- **Students** — add, edit and delete students with name, class, batch, parent name, phone, joining date and monthly fee. Search by name/parent/phone and filter by class, batch or payment status. Each student has a history drawer with every payment.
+- **Fee collection** — month-by-month tracking with Paid / Partially Paid / Unpaid status, payment amount, date and method (UPI, Cash, Bank Transfer, Card, Cheque), automatic remaining balance and overdue detection.
+- **Reminders** — one tap opens WhatsApp with a pre-filled, editable message for the student's parent, including any earlier dues.
+- **Receipts** — a printable fee receipt (Print / Save as PDF) and a downloadable self-contained HTML copy.
+- **Data** — CSV export for students and payments, JSON backup and restore, reset to demo data. Everything is saved in the browser's `localStorage`, so each visitor gets their own copy of the demo.
+
+## Tech
+
+Plain HTML, CSS and JavaScript — no build step, no dependencies, no backend, no paid services. Charts are hand-drawn SVG. Data lives in `localStorage` under the key `tuitiondesk.v1`.
+
+```
+index.html
+assets/styles.css     design tokens, layout, light + dark themes, print styles
+assets/data.js        deterministic demo seed (22 students, 6 months of records)
+assets/core.js        storage, selectors, formatting, icons
+assets/views.js       app shell, dashboard, charts
+assets/pages.js       students and fee collection pages
+assets/detail.js      reminders, settings, student drawer, modals, receipts
+assets/app.js         routing and event wiring
+```
+
+## Run locally
+
+Any static server works:
+
+```bash
+python3 -m http.server 8080
+# open http://localhost:8080
+```
+
+## Deploy
+
+Upload the folder to any static host (Netlify, Vercel, GitHub Pages). There is nothing to build.
+
+## Demo data
+
+All 22 students, parents, phone numbers and payments are fictional. Phone numbers are generated and not real. Nothing is sent to any server.
+
+## Notes
+
+- WhatsApp reminders open `wa.me` with the message pre-filled; the teacher still presses send in WhatsApp.
+- Receipts print through the browser's print dialog, so "Save as PDF" is available on every device.
+- Data stays in the browser it was entered in. Use Backup / Restore to move it.
