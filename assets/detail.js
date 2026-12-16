@@ -178,6 +178,7 @@
       return '<div class="list-row">' +
         '<div class="grow"><div class="person-name">' + T.money(p.amount) + " · " + esc(p.method) + "</div>" +
         '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(T.monthLabel(p.month)) + (p.note ? " · " + esc(p.note) : "") + "</div></div>" +
+        '<button class="btn btn-sm btn-ghost" type="button" data-action="receipt" data-id="' + esc(s.id) + '" data-month="' + esc(p.month) + '" aria-label="Receipt for ' + esc(T.monthLabel(p.month)) + '" title="Receipt">' + icons.receipt + "</button>" +
         '<button class="btn btn-sm btn-ghost" type="button" data-action="delete-payment" data-id="' + esc(p.id) + '" aria-label="Delete payment">' + icons.trash + "</button>" +
       "</div>";
     }).join("") : '<p class="small muted" style="padding:8px 12px">No payments recorded yet.</p>';
