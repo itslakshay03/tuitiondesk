@@ -7,7 +7,7 @@ A fee management dashboard for private tuition teachers and small coaching centr
 ## What it does
 
 - **Dashboard** — total students, expected fees, collected, pending, paid/unpaid counts and collection rate for the selected month, a 6-month collection bar chart, a paid-vs-pending donut, recent payments and overdue students.
-- **Students** — add, edit and delete students with name, class, batch, parent name, phone, joining date and monthly fee. Search by name/parent/phone and filter by class, batch or payment status. Each student has a history drawer with every payment.
+- **Students** — add, edit and delete students with name, class, batch, parent name, phone, joining date and monthly fee. Search by name/parent/phone and filter by class, batch or payment status. Each student has a history drawer with every payment. A student who stops coming can be **archived** instead of deleted: they drop out of this month's expected fees and out of pending, their past payments and receipts stay, and **Show archived** lists them so they can be restored.
 - **Fee collection** — month-by-month tracking with Paid / Partially Paid / Unpaid status, payment amount, date and method (UPI, Cash, Bank Transfer, Card, Cheque), automatic remaining balance and overdue detection.
 - **Reminders** — one tap opens WhatsApp with a pre-filled, editable message for the student's parent, including any earlier dues.
 - **Receipts** — a printable fee receipt (Print / Save as PDF) and a downloadable self-contained HTML copy.
@@ -27,6 +27,12 @@ assets/pages.js       students and fee collection pages
 assets/detail.js      reminders, settings, student drawer, modals, receipts
 assets/app.js         routing and event wiring
 ```
+
+## Database
+
+`schema.sql` creates the tables, the row level security policies and the demo-data function; it is safe to run more than once. Later changes live in `migrations/` and are run the same way, in Supabase → SQL Editor:
+
+- `migrations/2026-12-16-students-archived.sql` — adds the `archived` / `archived_at` columns to `students` (archive instead of delete).
 
 ## Run locally
 

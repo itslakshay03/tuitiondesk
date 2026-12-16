@@ -36,10 +36,20 @@ create table if not exists public.students (
   phone        text not null default '',
   join_date    date not null default current_date,
   monthly_fee  integer not null default 0 check (monthly_fee >= 0),
+  archived     boolean not null default false,
+  archived_at  timestamptz,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   unique (id, owner_id)
 );
+
+-- ---------- archive (inactive) students ----------
+-- A student who leaves is archived instead of deleted: they drop out of the
+-- billing from the month they were archived in, and every past payment and
+-- receipt stays. Adding these columns is the whole migration; the row level
+-- security policies above already cover every column of the row.
+alter table public.students add column if not exists archived boolean not null default false;
+alter table public.students add column if not exists archived_at timestamptz;
 
 -- ---------- payments ----------
 -- The composite foreign key (student_id, owner_id) means a payment can
@@ -60,6 +70,7 @@ create table if not exists public.payments (
 );
 
 create index if not exists students_owner_idx on public.students (owner_id);
+create index if not exists students_owner_archived_idx on public.students (owner_id, archived);
 create index if not exists payments_owner_month_idx on public.payments (owner_id, month);
 create index if not exists payments_student_idx on public.payments (student_id);
 
