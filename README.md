@@ -11,7 +11,7 @@ A fee management dashboard for private tuition teachers and small coaching centr
 - **Fee collection** — month-by-month tracking with Paid / Partially Paid / Unpaid status, payment amount, date and method (UPI, Cash, Bank Transfer, Card, Cheque), automatic remaining balance and overdue detection.
 - **Reminders** — one tap opens WhatsApp with a pre-filled, editable message for the student's parent, including any earlier dues.
 - **Receipts** — a printable fee receipt (Print / Save as PDF) and a downloadable self-contained HTML copy.
-- **Data** — CSV export for students and payments, JSON backup and restore, reset to demo data. Everything is saved in the browser's `localStorage`, so each visitor gets their own copy of the demo.
+- **Data** — CSV export for students and payments, JSON backup and restore, load or remove demo data. Student and payment records are stored in the signed-in teacher's Supabase account. Settings are separate, and removing demo data clears all students and payments for that account while keeping the settings and login.
 
 ## Tech
 
@@ -33,6 +33,7 @@ assets/app.js         routing and event wiring
 `schema.sql` creates the tables, the row level security policies and the demo-data function; it is safe to run more than once. Later changes live in `migrations/` and are run the same way, in Supabase → SQL Editor:
 
 - `migrations/2026-12-16-students-archived.sql` — adds the `archived` / `archived_at` columns to `students` (archive instead of delete).
+- `migrations/2026-12-16-clear-student-data.sql` — adds `clear_student_data()`, which atomically deletes only the signed-in account's students and payments.
 
 ## Run locally
 
@@ -49,7 +50,7 @@ Upload the folder to any static host (Netlify, Vercel, GitHub Pages). There is n
 
 ## Demo data
 
-All 22 students, parents, phone numbers and payments are fictional. Phone numbers are generated and not real. Nothing is sent to any server.
+All 22 sample students, parents, phone numbers and payments are fictional. Phone numbers are generated and not real. Loading demo data only works on an account with no students. Remove demo data in Settings permanently clears all students and payments for the signed-in account; it does not remove Settings or the login.
 
 ## Notes
 
