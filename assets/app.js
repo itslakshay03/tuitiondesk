@@ -168,6 +168,7 @@
     else if (ui.modal.type === "payment") html = D.modalPayment({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth);
     else if (ui.modal.type === "receipt") html = D.modalReceipt({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth);
     else if (ui.modal.type === "confirm") html = D.modalConfirm(ui.modal);
+    else if (ui.modal.type === "privacy") html = D.modalPrivacy();
     modalRoot.innerHTML = html;
     var focusEl = modalRoot.querySelector("input, select, textarea");
     if (focusEl && window.matchMedia("(min-width: 721px)").matches) {
@@ -796,7 +797,7 @@
         break;
       }
 
-      case "privacy": TDDetail.openPrivacy(); break;
+      case "privacy": openModal({ type: "privacy" }); break;
 
       case "delete-account":
         openModal({

@@ -393,18 +393,13 @@
     "</div>";
   }
 
-  function openPrivacy() {
-    var root = document.getElementById("modal-root");
-    if (!root) return;
-    root.innerHTML = '<div class="modal-backdrop" data-action="close-modal">' +
-      '<div class="modal wide" role="dialog" aria-modal="true" aria-label="Privacy and terms">' +
-        '<div class="modal-head"><div><h3>Privacy &amp; terms</h3><p>Plain language, no fine print</p></div>' +
-          '<button class="btn btn-icon btn-ghost" type="button" data-action="close-modal" aria-label="Close">' + icons.close + "</button></div>" +
-        '<div class="modal-body">' + privacyMarkup() + "</div>" +
-        '<div class="modal-foot"><button class="btn btn-primary" type="button" data-action="close-modal">Close</button></div>' +
-      "</div></div>";
-    root.querySelector(".modal-backdrop").addEventListener("click", function (event) {
-      if (event.target === event.currentTarget) root.innerHTML = "";
+  // Markup only: the app renders it through its own modal state, so the page
+  // behind it is locked and closed the same way as every other dialog.
+  function modalPrivacy() {
+    return modalShell({
+      kind: "privacy", title: "Privacy & terms", sub: "Plain language, no fine print", wide: true,
+      body: '<div class="modal-body">' + privacyMarkup() + "</div>" +
+        '<div class="modal-foot"><button class="btn btn-primary" type="button" data-action="close-modal">Close</button></div>'
     });
   }
 
@@ -422,7 +417,7 @@
     receiptMarkup: receiptMarkup,
     standaloneReceiptHTML: standaloneReceiptHTML,
     settings: settings,
-    openPrivacy: openPrivacy,
+    modalPrivacy: modalPrivacy,
     privacyMarkup: privacyMarkup
   };
 })();
