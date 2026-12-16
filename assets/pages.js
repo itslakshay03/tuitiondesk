@@ -1,0 +1,207 @@
+/* TuitionDesk — students and fees pages */
+(function () {
+  "use strict";
+
+  var T = window.TD;
+  var V = window.TDViews;
+  var esc = T.esc, icons = T.icons;
+
+  function statusBadge(status) {
+    var label = status === "paid" ? "Paid" : status === "partial" ? "Partial" : "Unpaid";
+    return '<span class="badge ' + status + '">' + label + "</span>";
+  }
+
+  function statusOptions(current) {
+    var opts = [["", "All statuses"], ["paid", "Paid"], ["partial", "Partial"], ["unpaid", "Unpaid"]];
+    return opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (current === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
+  }
+
+  function classOptions(current, withAll) {
+    return (withAll ? '<option value="">All classes</option>' : "") + T.classList().map(function (c) {
+      return '<option value="' + esc(c) + '"' + (current === c ? " selected" : "") + ">" + esc(c) + "</option>";
+    }).join("");
+  }
+
+  function batchOptions(current, withAll) {
+    return (withAll ? '<option value="">All batches</option>' : "") + T.batchList().map(function (b) {
+      return '<option value="' + esc(b) + '"' + (current === b ? " selected" : "") + ">" + esc(b) + "</option>";
+    }).join("");
+  }
+
+  function filteredStudents(state) {
+    var q = state.ui.search.trim().toLowerCase();
+    var month = state.ui.feeMonth;
+    return state.db.students.filter(function (s) {
+      if (q) {
+        var hay = (s.name + " " + s.parentName + " " + s.phone + " " + s.className + " " + s.batch).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      if (state.ui.classFilter && s.className !== state.ui.classFilter) return false;
+      if (state.ui.batchFilter && s.batch !== state.ui.batchFilter) return false;
+      if (state.ui.statusFilter) {
+        var row = T.studentMonth(s, month);
+        if (row.status !== state.ui.statusFilter) return false;
+      }
+      return true;
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+
+  function studentsTable(state) {
+    var list = filteredStudents(state);
+    var month = state.ui.feeMonth;
+    if (!list.length) {
+      return '<div class="empty">' + icons.students + "<strong>No students match</strong>" +
+        "<p>Try clearing the search or filters, or add a new student.</p>" +
+        '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button></div>";
+    }
+    var rows = list.map(function (s) {
+      var row = T.studentMonth(s, month);
+      return "<tr>" +
+        '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
+          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.parentName || "—") + "</div></div></div></td>" +
+        '<td data-label="Class"><span class="badge neutral">' + esc(s.className) + "</span> <span class=\"muted small\">" + esc(s.batch) + "</span></td>" +
+        '<td data-label="Phone" class="hide-sm hide-md"><span class="mono">' + esc(s.phone || "—") + "</span></td>" +
+        '<td data-label="Fee" class="num">' + T.money(s.monthlyFee) + "</td>" +
+        '<td data-label="Status">' + statusBadge(row.status) + "</td>" +
+        '<td class="actions">' +
+          '<button class="btn btn-sm" type="button" data-action="student-history" data-id="' + esc(s.id) + '">' + icons.history + "<span>History</span></button>" +
+          '<button class="btn btn-sm" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "<span>Edit</span></button>" +
+          '<button class="btn btn-sm btn-danger" type="button" data-action="delete-student" data-id="' + esc(s.id) + '" aria-label="Delete ' + esc(s.name) + '">' + icons.trash + "</button>" +
+        "</td>" +
+      "</tr>";
+    }).join("");
+
+    return '<div class="table-wrap"><table class="tbl"><thead><tr>' +
+      "<th>Student</th><th>Class / batch</th><th>Phone</th><th style=\"text-align:right\">Monthly fee</th><th>Status</th><th></th>" +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
+
+  function viewStudents(state) {
+    var total = state.db.students.length;
+    var shown = filteredStudents(state).length;
+    return '<article class="card">' +
+      '<div class="toolbar">' +
+        '<div class="search">' + icons.search +
+          '<input class="input" id="student-search" type="search" placeholder="Search name or phone" value="' + esc(state.ui.search) + '" aria-label="Search students" />' +
+        "</div>" +
+        '<div class="filter-group">' +
+          '<select class="select" data-filter="class" aria-label="Filter by class">' + classOptions(state.ui.classFilter, true) + "</select>" +
+          '<select class="select" data-filter="batch" aria-label="Filter by batch">' + batchOptions(state.ui.batchFilter, true) + "</select>" +
+          '<select class="select" data-filter="status" aria-label="Filter by payment status">' + statusOptions(state.ui.statusFilter) + "</select>" +
+          '<button class="btn btn-sm btn-ghost" type="button" data-action="clear-filters">Clear</button>' +
+        "</div>" +
+        '<div class="spacer"></div>' +
+        '<span class="chip" id="students-count">' + shown + " of " + total + " students</span>" +
+        '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button>" +
+      "</div>" +
+      '<div id="students-table">' + studentsTable(state) + "</div>" +
+    "</article>";
+  }
+
+  /* ---------------- fees ---------------- */
+
+  function monthPicker(state) {
+    var month = state.ui.feeMonth;
+    var parts = month.split("-");
+    var years = [];
+    var nowYear = new Date().getFullYear();
+    for (var y = nowYear - 2; y <= nowYear + 1; y++) years.push(y);
+    var monthOpts = T.MONTH_NAMES.map(function (name, i) {
+      var value = parts[0] + "-" + String(i + 1).padStart(2, "0");
+      return '<option value="' + value + '"' + (Number(parts[1]) === i + 1 ? " selected" : "") + ">" + name + "</option>";
+    }).join("");
+    var yearOpts = years.map(function (y) {
+      return '<option value="' + y + '"' + (Number(parts[0]) === y ? " selected" : "") + ">" + y + "</option>";
+    }).join("");
+
+    return '<div class="month-nav">' +
+      '<button class="btn btn-icon" type="button" data-action="month-prev" aria-label="Previous month">' + icons.chevronLeft + "</button>" +
+      '<div class="month-selects">' +
+        '<select class="select" data-month-pick="month" aria-label="Select month">' + monthOpts + "</select>" +
+        '<select class="select" data-month-pick="year" aria-label="Select year">' + yearOpts + "</select>" +
+      "</div>" +
+      '<button class="btn btn-icon" type="button" data-action="month-next" aria-label="Next month">' + icons.chevronRight + "</button>" +
+      '<button class="btn btn-sm btn-ghost" type="button" data-action="month-today">This month</button>' +
+    "</div>";
+  }
+
+  function feesTable(state) {
+    var month = state.ui.feeMonth;
+    var rows = T.monthRows(month);
+    if (!rows.length) {
+      return '<div class="empty">' + icons.fees + "<strong>No students billed yet</strong><p>Add students to start tracking fees for this month.</p></div>";
+    }
+    var body = rows.map(function (r) {
+      var s = r.student;
+      var method = r.lastPayment ? r.lastPayment.method : "—";
+      var overdueMonths = T.overdueByStudent(month).find(function (o) { return o.student.id === s.id; });
+      return "<tr>" +
+        '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
+          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.className) + " · " + esc(s.batch) +
+          (overdueMonths ? ' · <span style="color:var(--unpaid);font-weight:650">' + overdueMonths.months.length + " overdue</span>" : "") +
+          "</div></div></div></td>" +
+        '<td data-label="Fee" class="num">' + T.money(r.fee) + "</td>" +
+        '<td data-label="Paid" class="num">' + T.money(r.paid) + "</td>" +
+        '<td data-label="Remaining" class="num">' + (r.remaining ? '<span style="color:var(--unpaid);font-weight:650">' + T.money(r.remaining) + "</span>" : T.money(0)) + "</td>" +
+        '<td data-label="Status">' + statusBadge(r.status) + "</td>" +
+        '<td data-label="Method" class="hide-sm hide-md"><span class="muted small">' + esc(method) + "</span></td>" +
+        '<td class="actions">' +
+          (r.remaining > 0
+            ? '<button class="btn btn-sm btn-primary" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "<span>Payment</span></button>"
+            : '<button class="btn btn-sm" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "<span>Payment</span></button>") +
+          (r.paid > 0
+            ? '<button class="btn btn-sm" type="button" data-action="receipt" data-id="' + esc(s.id) + '">' + icons.receipt + "<span>Receipt</span></button>"
+            : "") +
+          (r.remaining > 0
+            ? '<button class="btn btn-sm btn-wa" type="button" data-action="remind-student" data-id="' + esc(s.id) + '" aria-label="WhatsApp reminder">' + icons.whatsapp + "</button>"
+            : "") +
+        "</td>" +
+      "</tr>";
+    }).join("");
+
+    return '<div class="table-wrap"><table class="tbl"><thead><tr>' +
+      "<th>Student</th><th style=\"text-align:right\">Fee</th><th style=\"text-align:right\">Paid</th><th style=\"text-align:right\">Remaining</th><th>Status</th><th>Method</th><th></th>" +
+      "</tr></thead><tbody>" + body + "</tbody></table></div>";
+  }
+
+  function viewFees(state) {
+    var month = state.ui.feeMonth;
+    var t = T.monthTotals(month);
+    var overdue = T.overdueByStudent(month);
+    var overdueAmount = overdue.reduce(function (s, o) { return s + o.amount; }, 0);
+
+    var banner = overdue.length
+      ? '<div class="banner">' + icons.alert +
+          '<div class="grow"><strong>' + overdue.length + " student" + (overdue.length > 1 ? "s have" : " has") + " overdue fees</strong> totalling " +
+          T.money(overdueAmount) + " from earlier months. " +
+          '<button class="btn btn-sm btn-wa" type="button" data-nav="reminders" style="margin-left:6px">' + icons.whatsapp + "Send reminders</button></div>" +
+        "</div>"
+      : "";
+
+    return banner +
+      '<article class="card">' +
+        '<div class="toolbar">' +
+          monthPicker(state) +
+          '<div class="spacer"></div>' +
+          '<span class="chip paid">Collected <b>' + T.money(t.collected) + "</b></span>" +
+          '<span class="chip partial">Pending <b>' + T.money(t.pending) + "</b></span>" +
+          '<span class="chip">Expected <b>' + T.money(t.expected) + "</b></span>" +
+          '<span class="chip unpaid">' + t.unpaid + " unpaid</span>" +
+        "</div>" +
+        '<div id="fees-table">' + feesTable(state) + "</div>" +
+      "</article>";
+  }
+
+  window.TDPages = {
+    statusBadge: statusBadge,
+    classOptions: classOptions,
+    batchOptions: batchOptions,
+    viewStudents: viewStudents,
+    studentsTable: studentsTable,
+    viewFees: viewFees,
+    feesTable: feesTable,
+    monthPicker: monthPicker
+  };
+})();
