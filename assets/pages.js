@@ -108,10 +108,12 @@
           '<button class="btn btn-sm btn-ghost" type="button" data-action="clear-filters">Clear</button>' +
         "</div>" +
         '<div class="spacer"></div>' +
-        '<span class="chip" id="students-count">' + shown + " of " + total + " students</span>" +
-        '<button class="btn btn-sm' + (state.ui.showArchived ? " btn-primary" : "") + '" type="button" data-action="toggle-archived" aria-pressed="' + (state.ui.showArchived ? "true" : "false") + '">' +
-          icons.archive + toggleLabel + (archivedCount ? " (" + archivedCount + ")" : "") + "</button>" +
-        '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button>" +
+        '<div class="row" style="justify-content:flex-end;gap:8px">' +
+          '<span class="chip" id="students-count">' + shown + " of " + total + " students</span>" +
+          '<button class="btn btn-sm' + (state.ui.showArchived ? " btn-primary" : "") + '" type="button" data-action="toggle-archived" aria-pressed="' + (state.ui.showArchived ? "true" : "false") + '">' +
+            icons.archive + toggleLabel + (archivedCount ? " (" + archivedCount + ")" : "") + "</button>" +
+          '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button>" +
+        "</div>" +
       "</div>" +
       '<div id="students-table">' + studentsTable(state) + "</div>" +
     "</article>";
