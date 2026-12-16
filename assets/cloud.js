@@ -96,10 +96,29 @@
     return data;
   }
 
+  // A password-reset link hands us tokens but no user object; fetch it once so
+  // the app knows who is signed in.
+  async function fillUser() {
+    if (!session || session.user) return;
+    try {
+      var me = await authRequest("/auth/v1/user", {
+        method: "GET",
+        headers: { "Authorization": "Bearer " + session.access_token }
+      });
+      if (me && me.id) {
+        session.user = { id: me.id, email: me.email || "" };
+        store(session);
+      }
+    } catch (err) { /* keep the session; the next call will retry */ }
+  }
+
   async function ensureFresh() {
     if (!session) session = readStored();
     if (!session) return null;
-    if (session.expires_at && session.expires_at - 60 > nowSeconds()) return session;
+    if (session.expires_at && session.expires_at - 60 > nowSeconds()) {
+      await fillUser();
+      return session;
+    }
     try {
       var data = await authRequest("/auth/v1/token?grant_type=refresh_token", {
         body: { refresh_token: session.refresh_token }
@@ -107,6 +126,7 @@
       var next = normalise(data);
       if (!next) throw new Error("Could not refresh the session.");
       store(next);
+      await fillUser();
       return session;
     } catch (err) {
       store(null);
