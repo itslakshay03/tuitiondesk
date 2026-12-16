@@ -629,6 +629,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.7px; }
 }
 .welcome-mark svg { width: 24px; height: 24px; }
 .welcome-body h2 { font-size: 19px; font-weight: 740; letter-spacing: -.02em; margin: 0 0 8px; }
+.welcome-body .row { margin-bottom: 14px; }
 .welcome-body p { font-size: 13.5px; color: var(--text-2); line-height: 1.6; margin: 0 0 16px; max-width: 46ch; }
 .welcome-side { background: var(--surface-2); border-left: 1px solid var(--border); padding: 22px 20px; display: grid; gap: 16px; align-content: center; }
 .welcome-point { display: flex; gap: 10px; align-items: flex-start; }
