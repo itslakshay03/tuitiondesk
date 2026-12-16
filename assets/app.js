@@ -513,7 +513,7 @@
           ui.feeMonth = T.currentMonthKey();
           ui.drawerStudentId = null;
           ui.showArchived = false;
-          render();
+          navigate("dashboard");
           toast("Removed " + removed.students + " students and " + removed.payments + " payment records.");
         } catch (err) {
           toast(errorText(err), "err");

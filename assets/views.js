@@ -157,7 +157,7 @@
           '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add your first student</button>" +
           '<button class="btn" type="button" data-action="load-demo">' + icons.refresh + "Try it with demo data</button>" +
         "</div>" +
-        '<p class="small muted">Demo data is 22 fictional students with six months of fee records. Delete it whenever you like.</p>' +
+        '<p class="small muted">Demo data is 22 fictional students with six months of fee records. Remove it whenever you like.</p>' +
       "</div>" +
       '<div class="welcome-side">' +
         '<div class="welcome-point">' + icons.check + "<div><strong>Private by default</strong><p>Only your account can see your students, fees and receipts.</p></div></div>" +
