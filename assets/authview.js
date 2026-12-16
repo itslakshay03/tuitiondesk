@@ -61,7 +61,7 @@
         button("Sign in") +
       "</form>" +
       '<div class="auth-links">' +
-        '<button class="link-btn" type="button" data-auth="forgot">Forgot password?</button>' +
+        '<button class="link-btn" type="button" data-auth="reset">Forgot password?</button>' +
         '<button class="link-btn" type="button" data-auth="signup">New here? Create an account</button>' +
       "</div>"
     );
