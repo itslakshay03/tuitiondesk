@@ -85,27 +85,43 @@
   }
 
   // Same markup in, same markup out: the sidebar and topbar stay put while only
-  // the page body changes, so nothing flashes or jumps. Chrome is rebuilt only
-  // when it really changed, and a focused nav item keeps its focus.
-  var chromeCache = { side: "", head: "" };
+  // the page body changes, so nothing flashes or jumps. The sidebar is updated
+  // in place so its own hover and active transitions keep running.
+  var topbarHtml = "";
 
-  function renderChrome(s) {
-    var sideHtml = V.sidebar(s);
-    var headHtml = V.topbar(s);
-    var focused = document.activeElement;
-    var navKey = focused && focused.getAttribute ? focused.getAttribute("data-nav") : null;
-    if (sideHtml !== chromeCache.side) {
-      var side = appEl.querySelector("#sidebar");
-      if (side) side.outerHTML = sideHtml;
-      chromeCache.side = sideHtml;
+  function syncSidebar(s) {
+    var items = appEl.querySelectorAll("#sidebar .nav-item");
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle("active", items[i].getAttribute("data-nav") === s.ui.route);
     }
-    if (headHtml !== chromeCache.head) {
-      var head = appEl.querySelector(".topbar");
-      if (head) head.outerHTML = headHtml;
-      chromeCache.head = headHtml;
+    var reminders = appEl.querySelector('#sidebar .nav-item[data-nav="reminders"]');
+    if (reminders) {
+      var overdue = T.overdueByStudent(s.ui.feeMonth).length;
+      var badge = reminders.querySelector(".nav-count");
+      if (overdue) {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "nav-count";
+          reminders.appendChild(badge);
+        }
+        badge.textContent = overdue;
+      } else if (badge) {
+        badge.remove();
+      }
     }
-    if (navKey) {
-      var again = appEl.querySelector('.nav-item[data-nav="' + navKey + '"]');
+  }
+
+  function syncTopbar(s) {
+    var html = V.topbar(s);
+    if (html === topbarHtml) return;
+    var focusedAction = document.activeElement && appEl.querySelector(".topbar") &&
+      appEl.querySelector(".topbar").contains(document.activeElement) && document.activeElement.getAttribute
+      ? document.activeElement.getAttribute("data-action") : null;
+    var head = appEl.querySelector(".topbar");
+    if (head) head.outerHTML = html;
+    topbarHtml = html;
+    if (focusedAction) {
+      var again = appEl.querySelector('.topbar [data-action="' + focusedAction + '"]');
       if (again) { try { again.focus({ preventScroll: true }); } catch (err) { again.focus(); } }
     }
   }
@@ -118,10 +134,10 @@
     var s = { db: db(), ui: ui };
     if (!appEl.querySelector("#sidebar")) {
       appEl.innerHTML = V.shell(s, contentFor(ui.route));
-      chromeCache.side = "";
-      chromeCache.head = "";
+      topbarHtml = "";
     } else {
-      renderChrome(s);
+      syncSidebar(s);
+      syncTopbar(s);
       var main = document.getElementById("main");
       if (main) main.innerHTML = contentFor(ui.route);
     }
