@@ -370,9 +370,9 @@
     var id = form.getAttribute("data-id");
 
     if (!name) { toast("Please enter the student's name.", "err"); return; }
-    if (!className) { toast("Please enter the class.", "err"); return; }
+    if (!className) { toast("Please choose the class.", "err"); return; }
     if (fee <= 0) { toast("Monthly fee should be more than ₹0.", "err"); return; }
-    if (phone && phone.length !== 10) { toast("Phone number should be 10 digits.", "err"); return; }
+    if (phone && phone.length !== 10) { toast("Phone number should be exactly 10 digits.", "err"); return; }
 
     var record = {
       name: name,
@@ -843,7 +843,23 @@
     }
   });
 
+  // The student form takes digits only: letters never land in the phone or fee
+  // field, and anything pasted in is cleaned up before it is read.
+  function digitsOnlyField(field, max) {
+    var cleaned = String(field.value || "").replace(/\D/g, "").slice(0, max);
+    if (cleaned !== field.value) field.value = cleaned;
+  }
+
+  document.addEventListener("beforeinput", function (event) {
+    var field = event.target;
+    if (!field || (field.id !== "f-phone" && field.id !== "f-fee")) return;
+    if (event.data && event.data.length === 1 && /\D/.test(event.data)) event.preventDefault();
+  });
+
   document.addEventListener("input", function (event) {
+    var field = event.target;
+    if (field && field.id === "f-phone") { digitsOnlyField(field, 10); return; }
+    if (field && field.id === "f-fee") { digitsOnlyField(field, 7); return; }
     if (event.target && event.target.id === "student-search") {
       ui.search = event.target.value;
       var wrap = document.getElementById("students-table");
