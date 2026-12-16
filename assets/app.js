@@ -483,10 +483,43 @@
           type: "confirm", kind: "load-demo",
           title: "Load demo data?",
           sub: "22 fictional students and six months of fee records",
-          message: "This fills your account with sample students so you can try the app. Real students you add yourself are never touched. You can delete the sample ones whenever you like.",
+          message: "This fills your account with sample students so you can try the app. Real students you add yourself are never touched. You can remove this data from Settings whenever you like.",
           confirmLabel: "Load demo data"
         });
         break;
+
+      case "remove-demo": {
+        var removeStudentCount = db().students.length;
+        var removePaymentCount = db().payments.length;
+        if (!removeStudentCount) break;
+        openModal({
+          type: "confirm", kind: "remove-demo", danger: true,
+          title: "Remove demo data?",
+          sub: "This cannot be undone",
+          message: "This permanently removes all " + removeStudentCount + " students and " + removePaymentCount + " payment records from this account. Settings and your login will stay. This cannot be undone.",
+          confirmLabel: "Remove all data"
+        });
+        break;
+      }
+
+      case "confirm-remove-demo": {
+        closeModal();
+        toast("Removing student data…", "info");
+        try {
+          var removed = await TDStore.clearStudentData();
+          var empty = await TDStore.load();
+          T.setDB(empty);
+          T.applyTheme(empty.settings.theme);
+          ui.feeMonth = T.currentMonthKey();
+          ui.drawerStudentId = null;
+          ui.showArchived = false;
+          render();
+          toast("Removed " + removed.students + " students and " + removed.payments + " payment records.");
+        } catch (err) {
+          toast(errorText(err), "err");
+        }
+        break;
+      }
 
       case "confirm-load-demo": {
         closeModal();

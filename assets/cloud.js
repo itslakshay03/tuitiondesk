@@ -453,6 +453,14 @@
       return Store.load();
     },
 
+    async clearStudentData() {
+      var result = await rest("/rpc/clear_student_data", { method: "POST", body: {} });
+      return {
+        students: Number(result && result.students) || 0,
+        payments: Number(result && result.payments) || 0
+      };
+    },
+
     // Restore a JSON backup into the signed-in account. New ids are minted by
     // the database, so payments are re-pointed at the students they belong to.
     async importBackup(payload) {

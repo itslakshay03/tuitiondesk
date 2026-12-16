@@ -149,8 +149,11 @@
             '<div class="divider"></div>' +
             '<div class="row">' +
               '<button class="btn" type="button" data-action="load-demo"' + (students ? " disabled" : "") + ">" + icons.refresh + "Load demo data</button>" +
-              '<span class="small muted">' + (students ? "Available when the account has no students." : "Fills this account with 22 sample students and six months of fees.") + "</span>" +
+              '<button class="btn btn-danger" type="button" data-action="remove-demo"' + (students ? "" : " disabled") + ">" + icons.trash + "Remove demo data</button>" +
             "</div>" +
+            '<p class="small muted">' + (students
+              ? "Remove demo data clears all " + students + " students and their payments from this account. Settings and your login stay."
+              : "Fills this account with 22 sample students and six months of fees.") + "</p>" +
           "</div>" +
         "</article>" +
       "</div>" +
