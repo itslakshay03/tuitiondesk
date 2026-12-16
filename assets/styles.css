@@ -582,6 +582,12 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
 /* ---------------- sign in / sign up ---------------- */
 
 .auth {
+  /* It sits inside .app, which is a flex row for the signed-in shell, so it has
+     to claim the whole row itself: otherwise the card shrinks to its own width
+     and ends up in the top-left corner of the desktop window. */
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   min-height: 100vh;
   display: grid;
   place-items: center;

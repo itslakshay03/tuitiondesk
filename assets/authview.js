@@ -41,8 +41,9 @@
   function field(id, label, type, value, extra) {
     return '<div class="field"><label for="' + id + '">' + esc(label) + "</label>" +
       '<input class="input" id="' + id + '" name="' + id + '" type="' + type + '"' +
-      (type === "email" ? ' inputmode="email" autocapitalize="none" autocomplete="email"' : "") +
-      (type === "password" ? ' autocomplete="' + (extra || "current-password") + '"' : "") +
+      (type === "email" ? ' inputmode="email" autocapitalize="none" autocomplete="off"' : "") +
+      // new-password tells the browser not to drop a saved password in here.
+      (type === "password" ? ' autocomplete="new-password"' : "") +
       ' value="' + esc(value || "") + '"' + (extra === "new-password" ? ' minlength="6"' : "") + " /></div>";
   }
 
@@ -56,7 +57,7 @@
       "<h1>Welcome back</h1>" +
       '<p class="auth-lead">Sign in to see your students and this month\'s fees.</p>' +
       alerts() +
-      '<form id="auth-signin-form" autocomplete="on">' +
+      '<form id="auth-signin-form" autocomplete="off">' +
         field("signin-email", "Email", "email", "") +
         field("signin-password", "Password", "password", "") +
         button("Sign in") +
@@ -73,7 +74,7 @@
       "<h1>Create your account</h1>" +
       '<p class="auth-lead">One account per teacher. Your data is yours alone.</p>' +
       alerts() +
-      '<form id="auth-signup-form" autocomplete="on">' +
+      '<form id="auth-signup-form" autocomplete="off">' +
         field("signup-email", "Email", "email", "") +
         field("signup-password", "Password (at least 6 characters)", "password", "", "new-password") +
         field("signup-password2", "Confirm password", "password", "", "new-password") +
@@ -90,7 +91,7 @@
       "<h1>Reset your password</h1>" +
       '<p class="auth-lead">Enter your email and we will send you a reset link.</p>' +
       alerts() +
-      '<form id="auth-reset-form" autocomplete="on">' +
+      '<form id="auth-reset-form" autocomplete="off">' +
         field("reset-email", "Email", "email", "") +
         button("Send reset link") +
       "</form>" +
@@ -103,7 +104,7 @@
       "<h1>Set a new password</h1>" +
       '<p class="auth-lead">Choose a password you have not used here before.</p>' +
       alerts() +
-      '<form id="auth-newpassword-form">' +
+      '<form id="auth-newpassword-form" autocomplete="off">' +
         field("newpass-1", "New password", "password", "", "new-password") +
         field("newpass-2", "Confirm new password", "password", "", "new-password") +
         button("Save password") +
@@ -127,12 +128,51 @@
     else if (mode === "reset") appEl.innerHTML = viewReset();
     else if (mode === "newpassword") appEl.innerHTML = viewNewPassword();
     else if (mode === "checkemail") appEl.innerHTML = viewCheckEmail(pendingEmail);
-    else appEl.innerHTML = viewSignIn();
+    else { pendingEmail = ""; appEl.innerHTML = viewSignIn(); }
+    guardAgainstAutofill();
     var first = appEl.querySelector("input");
     if (first && window.matchMedia("(min-width: 721px)").matches) {
       setTimeout(function () { try { first.focus(); } catch (err) {} }, 60);
     }
   }
+
+  /* ---------------- nothing in the fields until they type ---------------- */
+
+  var formTouched = false;
+  var guardToken = 0;
+
+  function clearFields() {
+    var inputs = appEl.querySelectorAll("input");
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].value) inputs[i].value = "";
+    }
+  }
+
+  // A browser can put the last saved email and password back into a freshly
+  // rendered sign-in form, on its own, after sign out or on page load. The
+  // fields belong empty until the person types, so anything that appears
+  // without them is cleared. Typing switches this off for that form.
+  function guardAgainstAutofill() {
+    var token = ++guardToken;
+    formTouched = false;
+    [0, 120, 400, 900].forEach(function (delay) {
+      setTimeout(function () {
+        if (token !== guardToken || formTouched) return;
+        clearFields();
+      }, delay);
+    });
+  }
+
+  ["input", "keydown", "paste"].forEach(function (name) {
+    document.addEventListener(name, function (event) {
+      var el = event.target;
+      if (el && el.closest && el.closest(".auth")) formTouched = true;
+    }, true);
+  });
+
+  window.addEventListener("pageshow", function () {
+    if (appEl.querySelector(".auth")) guardAgainstAutofill();
+  });
 
   var pendingEmail = "";
 
