@@ -214,8 +214,21 @@
       type: "confirm", kind: "delete-student", id: id, danger: true,
       title: "Delete " + student.name + "?",
       sub: "This also removes their payment history",
-      message: "This removes " + student.name + " and all " + T.paymentsFor(id).length + " payment records permanently. If you only need to stop billing, consider keeping the record.",
+      message: "This removes " + student.name + " and all " + T.paymentsFor(id).length + " payment records permanently. If the student has left tuition, use Archive instead: it stops the billing and keeps the payment history.",
       confirmLabel: "Delete student"
+    });
+  }
+
+  function archiveStudent(id) {
+    var student = T.getStudent(id);
+    if (!student) return;
+    var count = T.paymentsFor(id).length;
+    openModal({
+      type: "confirm", kind: "archive-student", id: id,
+      title: "Archive " + student.name + "?",
+      sub: "Stops the billing, keeps the history",
+      message: "This takes " + student.name + " off the students list, out of this month's expected fees and out of pending. Their " + count + " payment record" + (count === 1 ? "" : "s") + " and receipts stay exactly as they are, and you can restore them any time.",
+      confirmLabel: "Archive student"
     });
   }
 
@@ -257,11 +270,11 @@
 
   function exportStudents() {
     var month = ui.feeMonth;
-    var rows = [["Student", "Class", "Batch", "Parent", "Phone", "Joining date", "Monthly fee", "Status " + T.monthLabel(month), "Paid " + T.monthLabel(month), "Remaining " + T.monthLabel(month), "Total paid"]];
+    var rows = [["Student", "Class", "Batch", "Parent", "Phone", "Joining date", "Monthly fee", "Status " + T.monthLabel(month), "Paid " + T.monthLabel(month), "Remaining " + T.monthLabel(month), "Total paid", "Archived"]];
     db().students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (s) {
       var row = T.studentMonth(s, month);
       var total = T.paymentsFor(s.id).reduce(function (sum, p) { return sum + p.amount; }, 0);
-      rows.push([s.name, s.className, s.batch, s.parentName, s.phone, s.joinDate, s.monthlyFee, row.status, row.paid, row.remaining, total]);
+      rows.push([s.name, s.className, s.batch, s.parentName, s.phone, s.joinDate, s.monthlyFee, row.status, row.paid, row.remaining, total, s.archived ? "Yes" : "No"]);
     });
     T.downloadFile("tuitiondesk-students-" + month + ".csv", T.toCSV(rows), "text/csv;charset=utf-8");
     toast("Students exported as CSV.");
@@ -336,6 +349,43 @@
       case "add-student": openModal({ type: "student", id: null }); break;
       case "edit-student": openModal({ type: "student", id: id }); break;
       case "delete-student": deleteStudent(id); break;
+      case "archive-student": archiveStudent(id); break;
+      case "toggle-archived": ui.showArchived = !ui.showArchived; render(); break;
+
+      case "confirm-archive-student": {
+        var archiveId = id;
+        var archiving = T.getStudent(archiveId);
+        closeModal();
+        try {
+          var archivedRow = await TDStore.setArchived(archiveId, true);
+          var archIndex = db().students.findIndex(function (s) { return s.id === archiveId; });
+          if (archIndex > -1) db().students[archIndex] = archivedRow;
+        } catch (err) {
+          toast(errorText(err), "err");
+          break;
+        }
+        render();
+        if (ui.drawerStudentId === archiveId) renderDrawer();
+        toast((archiving ? archiving.name : "Student") + " archived. Their payments and receipts are still there.");
+        break;
+      }
+
+      case "restore-student": {
+        var restoreId = id;
+        var restoring = T.getStudent(restoreId);
+        try {
+          var restoredRow = await TDStore.setArchived(restoreId, false);
+          var restoreIndex = db().students.findIndex(function (s) { return s.id === restoreId; });
+          if (restoreIndex > -1) db().students[restoreIndex] = restoredRow;
+        } catch (err) {
+          toast(errorText(err), "err");
+          break;
+        }
+        render();
+        if (ui.drawerStudentId === restoreId) renderDrawer();
+        toast((restoring ? restoring.name : "Student") + " is active again.");
+        break;
+      }
       case "student-history": ui.drawerStudentId = id; renderDrawer(); break;
       case "close-drawer": ui.drawerStudentId = null; renderDrawer(); break;
 

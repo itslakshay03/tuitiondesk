@@ -172,7 +172,8 @@
     var month = state.ui.feeMonth;
     var totals = T.monthTotals(month);
     var prev = T.monthTotals(T.shiftMonth(month, -1));
-    var students = state.db.students.length;
+    var students = T.activeStudents().length;
+    var archivedCount = T.archivedStudents().length;
     var delta = prev.collected ? Math.round(((totals.collected - prev.collected) / prev.collected) * 100) : 0;
     var overdue = T.overdueByStudent(month);
     var overdueAmount = overdue.reduce(function (s, o) { return s + o.amount; }, 0);
@@ -182,7 +183,7 @@
     var cards = [
       statCard({
         label: "Total students", icon: "users", tint: "var(--accent-soft)", tone: "var(--accent)",
-        value: students, foot: '<span class="muted">' + totals.count + " billed in " + esc(T.monthLabel(month)) + "</span>"
+        value: students, foot: '<span class="muted">' + totals.count + " billed in " + esc(T.monthLabel(month)) + (archivedCount ? " · " + archivedCount + " archived" : "") + "</span>"
       }),
       statCard({
         label: "Expected this month", icon: "wallet", tint: "var(--info-soft)", tone: "var(--info)",
@@ -216,7 +217,7 @@
       return '<div class="list-row">' +
         '<div class="avatar">' + esc(T.initials(student ? student.name : "?")) + "</div>" +
         '<div class="grow"><div class="person-name">' + esc(student ? student.name : "Removed student") + "</div>" +
-        '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(p.method) + " · " + esc(T.monthLabel(p.month, true)) + "</div></div>" +
+        '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(p.method) + " · " + esc(T.monthLabel(p.month, true)) + (student && student.archived ? " · archived" : "") + "</div></div>" +
         '<div class="amount">' + T.money(p.amount) + "</div>" +
       "</div>";
     }).join("") : '<div class="empty">' + icons.receipt + "<strong>No payments yet</strong><p>Record a payment from the Fee Collection page and it will show up here.</p></div>";

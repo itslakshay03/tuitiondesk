@@ -85,6 +85,8 @@
   function viewSettings(state) {
     var s = state.db.settings;
     var students = state.db.students.length;
+    var activeCount = T.activeStudents().length;
+    var archivedCount = T.archivedStudents().length;
     var payments = state.db.payments.length;
     var collected = state.db.payments.reduce(function (sum, p) { return sum + p.amount; }, 0);
 
@@ -131,7 +133,7 @@
         "</article>" +
 
         '<article class="card">' +
-          '<div class="card-head"><div><div class="card-title">Data</div><div class="card-sub">' + students + " students · " + payments + " payments · " + T.money(collected) + " recorded</div></div></div>" +
+          '<div class="card-head"><div><div class="card-title">Data</div><div class="card-sub">' + activeCount + " active" + (archivedCount ? " · " + archivedCount + " archived" : "") + " · " + payments + " payments · " + T.money(collected) + " recorded</div></div></div>" +
           '<div class="card-pad stack">' +
             '<div class="row">' +
               '<button class="btn" type="button" data-action="export-students">' + icons.download + "Students CSV</button>" +
@@ -187,11 +189,12 @@
       '<aside class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + '">' +
         '<div class="drawer-head">' +
           '<div class="avatar" style="width:44px;height:44px;border-radius:13px;font-size:15px">' + esc(T.initials(s.name)) + "</div>" +
-          '<div class="grow"><div style="font-weight:700;font-size:16px">' + esc(s.name) + "</div>" +
+          '<div class="grow"><div style="font-weight:700;font-size:16px">' + esc(s.name) + (s.archived ? ' <span class="badge archived">Archived</span>' : "") + "</div>" +
             '<div class="small muted">' + esc(s.className) + " · " + esc(s.batch) + " · joined " + esc(T.fmtDate(s.joinDate)) + "</div></div>" +
           '<button class="btn btn-icon btn-ghost" type="button" data-action="close-drawer" aria-label="Close">' + icons.close + "</button>" +
         "</div>" +
         '<div class="drawer-body">' +
+          (s.archived ? '<div class="banner info" style="margin-bottom:12px">' + icons.archive + '<div class="grow">Archived: not billed any more. Their past payments and receipts are kept.</div></div>' : "") +
           '<div class="drawer-section"><h4>Contact &amp; fee</h4><dl class="kv">' +
             "<div><dt>Parent</dt><dd>" + esc(s.parentName || "—") + "</dd></div>" +
             "<div><dt>Phone</dt><dd>" + esc(s.phone || "—") + "</dd></div>" +
@@ -202,7 +205,10 @@
           "</dl></div>" +
           '<div class="row">' +
             '<button class="btn btn-primary" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
-            (current.remaining > 0 ? '<button class="btn btn-wa" type="button" data-action="remind-student" data-id="' + esc(s.id) + '">' + icons.whatsapp + "Remind</button>" : "") +
+            (s.archived
+              ? '<button class="btn" type="button" data-action="restore-student" data-id="' + esc(s.id) + '">' + icons.refresh + "Restore</button>"
+              : (current.remaining > 0 ? '<button class="btn btn-wa" type="button" data-action="remind-student" data-id="' + esc(s.id) + '">' + icons.whatsapp + "Remind</button>" : "") +
+                '<button class="btn" type="button" data-action="archive-student" data-id="' + esc(s.id) + '">' + icons.archive + "Archive</button>") +
             '<button class="btn" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "Edit</button>" +
           "</div>" +
           '<div class="drawer-section"><h4>Last 8 months</h4><div class="list" style="padding:0">' + history + "</div></div>" +
@@ -375,7 +381,8 @@
         "<p>The person who runs this app can reach the database as an administrator for support and maintenance. They do not read teacher records unless you ask them to.</p>") +
       privacySection("What is not done", "<p>No analytics, no advertising, no selling or sharing data with anyone. The app does not collect fees, does not move money and does not send messages: the WhatsApp button only opens WhatsApp on your own phone with the text ready.</p>") +
       privacySection("Getting your data out", "<p>Settings has Students CSV, Payments CSV and a full JSON backup. Take one whenever you like; it is your data.</p>") +
-      privacySection("Deleting it", "<p>Delete a single student and their payment history with the bin icon on the Students page.</p>" +
+      privacySection("Deleting it", "<p>A student who has stopped coming does not need deleting: use the archive button on the Students page. They drop out of this month's expected fees and out of pending, their past payments and receipts stay, and you can restore them later.</p>" +
+        "<p>Delete a single student and their payment history with the bin icon on the Students page, or switch on Show archived to restore someone first.</p>" +
         "<p>To remove everything, including the login itself, use <strong>Delete my account</strong> in Settings. That is immediate and cannot be undone.</p>") +
       privacySection("Terms in one breath", "<p>TuitionDesk is a record-keeping tool. It shows what you enter and nothing more, so keep your own backups. It comes as is, without warranty, and fees, refunds and reminders are between you and the families you teach.</p>") +
       '<p class="small muted">Questions about your data? Ask the person who set up your account.</p>' +

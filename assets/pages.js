@@ -33,7 +33,8 @@
   function filteredStudents(state) {
     var q = state.ui.search.trim().toLowerCase();
     var month = state.ui.feeMonth;
-    return state.db.students.filter(function (s) {
+    var list = state.db.students.filter(function (s) {
+      if (s.archived && !state.ui.showArchived) return false;
       if (q) {
         var hay = (s.name + " " + s.parentName + " " + s.phone + " " + s.className + " " + s.batch).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
@@ -45,29 +46,41 @@
         if (row.status !== state.ui.statusFilter) return false;
       }
       return true;
-    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    });
+    return list.sort(function (a, b) {
+      if (!!a.archived !== !!b.archived) return a.archived ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
   }
 
   function studentsTable(state) {
     var list = filteredStudents(state);
     var month = state.ui.feeMonth;
     if (!list.length) {
+      var hidden = T.archivedStudents().length;
+      var note = (!state.ui.showArchived && hidden)
+        ? "<p>" + hidden + " archived student" + (hidden === 1 ? " is" : "s are") + " hidden. Use Show archived to see them." + "</p>"
+        : "<p>Try clearing the search or filters, or add a new student.</p>";
       return '<div class="empty">' + icons.students + "<strong>No students match</strong>" +
-        "<p>Try clearing the search or filters, or add a new student.</p>" +
+        note +
         '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button></div>";
     }
     var rows = list.map(function (s) {
       var row = T.studentMonth(s, month);
-      return "<tr>" +
+      var archived = !!s.archived;
+      return '<tr' + (archived ? ' class="is-archived"' : "") + ">" +
         '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
-          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.parentName || "—") + "</div></div></div></td>" +
+          '<div><div class="person-name">' + esc(s.name) + (archived ? ' <span class="badge archived">Archived</span>' : "") + '</div><div class="person-sub">' + esc(s.parentName || "—") + "</div></div></div></td>" +
         '<td data-label="Class"><span class="badge neutral">' + esc(s.className) + "</span> <span class=\"muted small\">" + esc(s.batch) + "</span></td>" +
         '<td data-label="Phone" class="hide-sm hide-md"><span class="mono">' + esc(s.phone || "—") + "</span></td>" +
         '<td data-label="Fee" class="num">' + T.money(s.monthlyFee) + "</td>" +
-        '<td data-label="Status">' + statusBadge(row.status) + "</td>" +
+        '<td data-label="Status">' + (archived ? '<span class="muted small">Not billed</span>' : statusBadge(row.status)) + "</td>" +
         '<td class="actions">' +
           '<button class="btn btn-sm" type="button" data-action="student-history" data-id="' + esc(s.id) + '">' + icons.history + "<span>History</span></button>" +
-          '<button class="btn btn-sm" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "<span>Edit</span></button>" +
+          (archived
+            ? '<button class="btn btn-sm" type="button" data-action="restore-student" data-id="' + esc(s.id) + '" title="Bring back into the active list">' + icons.refresh + "<span>Restore</span></button>"
+            : '<button class="btn btn-sm" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "<span>Edit</span></button>" +
+              '<button class="btn btn-sm" type="button" data-action="archive-student" data-id="' + esc(s.id) + '" aria-label="Archive ' + esc(s.name) + '" title="Archive: student has left, history stays">' + icons.archive + "</button>") +
           '<button class="btn btn-sm btn-danger" type="button" data-action="delete-student" data-id="' + esc(s.id) + '" aria-label="Delete ' + esc(s.name) + '">' + icons.trash + "</button>" +
         "</td>" +
       "</tr>";
@@ -79,8 +92,10 @@
   }
 
   function viewStudents(state) {
-    var total = state.db.students.length;
+    var archivedCount = T.archivedStudents().length;
+    var total = state.ui.showArchived ? state.db.students.length : T.activeStudents().length;
     var shown = filteredStudents(state).length;
+    var toggleLabel = state.ui.showArchived ? "Hide archived" : "Show archived";
     return '<article class="card">' +
       '<div class="toolbar">' +
         '<div class="search">' + icons.search +
@@ -94,6 +109,8 @@
         "</div>" +
         '<div class="spacer"></div>' +
         '<span class="chip" id="students-count">' + shown + " of " + total + " students</span>" +
+        '<button class="btn btn-sm' + (state.ui.showArchived ? " btn-primary" : "") + '" type="button" data-action="toggle-archived" aria-pressed="' + (state.ui.showArchived ? "true" : "false") + '">' +
+          icons.archive + toggleLabel + (archivedCount ? " (" + archivedCount + ")" : "") + "</button>" +
         '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button>" +
       "</div>" +
       '<div id="students-table">' + studentsTable(state) + "</div>" +

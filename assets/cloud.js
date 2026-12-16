@@ -282,12 +282,14 @@
       parentName: row.parent_name || "",
       phone: row.phone || "",
       joinDate: row.join_date || "",
-      monthlyFee: Number(row.monthly_fee) || 0
+      monthlyFee: Number(row.monthly_fee) || 0,
+      archived: row.archived === true,
+      archivedAt: row.archived_at || ""
     };
   }
 
   function studentToRow(student) {
-    return {
+    var row = {
       name: student.name,
       class_name: student.className || "",
       batch: student.batch || "",
@@ -296,6 +298,13 @@
       join_date: student.joinDate || null,
       monthly_fee: Math.max(0, Math.round(Number(student.monthlyFee) || 0))
     };
+    // Only send the archive flag when the caller is actually setting it, so an
+    // ordinary edit never quietly brings an archived student back.
+    if (typeof student.archived === "boolean") {
+      row.archived = student.archived;
+      row.archived_at = student.archivedAt || (student.archived ? new Date().toISOString() : null);
+    }
+    return row;
   }
 
   function paymentFromRow(row) {
@@ -387,6 +396,20 @@
       await rest("/students?id=eq." + encodeURIComponent(id), { method: "DELETE" });
     },
 
+    // Archive (inactive) instead of deleting: the student drops out of billing
+    // from this month on, and every past payment stays where it is.
+    async setArchived(id, archived) {
+      var rows = await rest("/students?id=eq." + encodeURIComponent(id) + "&select=*", {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: {
+          archived: !!archived,
+          archived_at: archived ? new Date().toISOString() : null
+        }
+      });
+      return studentFromRow((rows || [])[0] || {});
+    },
+
     async addPayment(payment) {
       var rows = await rest("/payments?select=*", {
         method: "POST",
@@ -443,7 +466,8 @@
         body: students.map(function (s) {
           return studentToRow({
             name: s.name, className: s.className, batch: s.batch, parentName: s.parentName,
-            phone: s.phone, joinDate: s.joinDate, monthlyFee: s.monthlyFee
+            phone: s.phone, joinDate: s.joinDate, monthlyFee: s.monthlyFee,
+            archived: !!s.archived, archivedAt: s.archivedAt || ""
           });
         })
       });

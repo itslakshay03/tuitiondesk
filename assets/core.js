@@ -129,7 +129,9 @@
         parentName: String(s.parentName || ""),
         phone: String(s.phone || ""),
         joinDate: String(s.joinDate || todayISO()),
-        monthlyFee: Math.max(0, Math.round(Number(s.monthlyFee) || 0))
+        monthlyFee: Math.max(0, Math.round(Number(s.monthlyFee) || 0)),
+        archived: !!s.archived,
+        archivedAt: s.archived ? String(s.archivedAt || "") : ""
       };
     });
     var ids = {};
@@ -162,13 +164,36 @@
     statusFilter: "",
     navOpen: false,
     modal: null,
-    drawerStudentId: null
+    drawerStudentId: null,
+    showArchived: false
   };
 
   /* ---------------- selectors ---------------- */
 
   function getStudent(id) {
     return db.students.find(function (s) { return s.id === id; }) || null;
+  }
+
+  function activeStudents() {
+    return db.students.filter(function (s) { return !s.archived; });
+  }
+
+  function archivedStudents() {
+    return db.students.filter(function (s) { return !!s.archived; });
+  }
+
+  // The month a student was archived in, as "YYYY-MM". Empty for active students.
+  function archivedMonthOf(student) {
+    if (!student || !student.archived) return "";
+    var month = String(student.archivedAt || "").slice(0, 7);
+    return /^\d{4}-\d{2}$/.test(month) ? month : currentMonthKey();
+  }
+
+  // A student counts for a month if they were still studying in it: someone
+  // archived in December is billed up to November, and not from December on.
+  function activeInMonth(student, month) {
+    var archivedMonth = archivedMonthOf(student);
+    return !archivedMonth || month < archivedMonth;
   }
 
   function paymentsFor(studentId, month) {
@@ -193,6 +218,7 @@
     return {
       student: student, month: month, fee: fee, paid: paid, remaining: remaining,
       status: status, payments: list, lastPayment: last, joined: joined,
+      archived: !!student.archived, active: activeInMonth(student, month),
       overpaid: Math.max(0, paid - fee)
     };
   }
@@ -200,14 +226,17 @@
   function monthRows(month) {
     return db.students
       .filter(function (s) { return String(s.joinDate || "").slice(0, 7) <= month; })
+      .filter(function (s) { return activeInMonth(s, month); })
       .map(function (s) { return studentMonth(s, month); })
       .sort(function (a, b) { return a.student.name.localeCompare(b.student.name); });
   }
 
   function monthTotals(month) {
     var rows = monthRows(month);
-    var t = { expected: 0, collected: 0, pending: 0, paid: 0, partial: 0, unpaid: 0, count: rows.length };
+    var t = { expected: 0, collected: 0, pending: 0, paid: 0, partial: 0, unpaid: 0, count: rows.length, archivedCollected: 0 };
+    var billed = {};
     rows.forEach(function (r) {
+      billed[r.student.id] = true;
       t.expected += r.fee;
       t.collected += Math.min(r.paid, r.fee);
       t.pending += r.remaining;
@@ -215,7 +244,16 @@
       else if (r.status === "partial") t.partial += 1;
       else t.unpaid += 1;
     });
-    t.percent = t.expected ? Math.round((t.collected / t.expected) * 100) : 0;
+    // Money that came in for this month from a student who has since left is
+    // still money collected: the fee was really paid. They stay out of expected
+    // and pending, because they are no longer studying.
+    db.payments.forEach(function (p) {
+      if (p.month !== month || billed[p.studentId]) return;
+      var student = getStudent(p.studentId);
+      if (student && student.archived) t.archivedCollected += p.amount;
+    });
+    t.collected += t.archivedCollected;
+    t.percent = t.expected ? Math.min(100, Math.round((t.collected / t.expected) * 100)) : 0;
     return t;
   }
 
@@ -239,6 +277,9 @@
     }
     var out = [];
     db.students.forEach(function (s) {
+      // A student who has left is not chased for old dues; restore them first
+      // if you still need to collect.
+      if (s.archived) return;
       months.forEach(function (month) {
         var row = studentMonth(s, month);
         if (row.joined && row.remaining > 0) out.push(row);
@@ -271,20 +312,23 @@
     return out;
   }
 
+  function filterPool() {
+    return ui.showArchived ? db.students : activeStudents();
+  }
+
   function classList() {
-    return Array.from(new Set(db.students.map(function (s) { return s.className; }).filter(Boolean)))
+    return Array.from(new Set(filterPool().map(function (s) { return s.className; }).filter(Boolean)))
       .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
   }
 
   function batchList() {
-    return Array.from(new Set(db.students.map(function (s) { return s.batch; }).filter(Boolean))).sort();
+    return Array.from(new Set(filterPool().map(function (s) { return s.batch; }).filter(Boolean))).sort();
   }
 
   function collectionStats() {
-    var total = db.students.length;
     var month = ui.feeMonth;
     var t = monthTotals(month);
-    return { total: total, month: month, totals: t };
+    return { total: activeStudents().length, archived: archivedStudents().length, month: month, totals: t };
   }
 
   /* ---------------- theme ---------------- */
@@ -362,6 +406,7 @@
     refresh: svg('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>'),
     copy: svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
     history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/>'),
+    archive: svg('<rect x="3" y="4" width="18" height="4" rx="1.4"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'),
     eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>')
   };
 
@@ -390,6 +435,10 @@
     downloadFile: downloadFile,
     toCSV: toCSV,
     getStudent: getStudent,
+    activeStudents: activeStudents,
+    archivedStudents: archivedStudents,
+    archivedMonthOf: archivedMonthOf,
+    activeInMonth: activeInMonth,
     paymentsFor: paymentsFor,
     paidAmount: paidAmount,
     studentMonth: studentMonth,
