@@ -262,7 +262,7 @@
           '<div class="field"><label for="f-batch">Batch</label>' +
             optionList("f-batch", "batch", d.batch, BATCH_OPTIONS, "No batch", false) + "</div>" +
           '<div class="field"><label for="f-parent">Parent name</label><input class="input" id="f-parent" name="parentName" value="' + esc(d.parentName) + '" placeholder="Parent / guardian" /></div>' +
-          '<div class="field"><label for="f-phone">Phone (WhatsApp)</label><input class="input" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" value="' + esc(d.phone) + '" placeholder="10-digit mobile" /></div>' +
+          '<div class="field" id="f-phone-field"><label for="f-phone">Phone (WhatsApp)</label><input class="input" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" value="' + esc(d.phone) + '" placeholder="10-digit mobile" aria-describedby="f-phone-msg" /><p class="field-msg" id="f-phone-msg" aria-live="polite" hidden></p></div>' +
           '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(d.joinDate) + '" /></div>' +
           '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="text" inputmode="numeric" autocomplete="off" maxlength="7" pattern="[0-9]*" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
         "</div>" +

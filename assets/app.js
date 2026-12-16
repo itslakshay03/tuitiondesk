@@ -36,13 +36,40 @@
   function busy(form, label) {
     var submit = form ? form.querySelector('button[type="submit"]') : null;
     if (!submit) return;
-    submit.disabled = !!label;
     if (label) {
       submit.setAttribute("data-label", submit.innerHTML);
       submit.textContent = label;
-    } else if (submit.getAttribute("data-label")) {
-      submit.innerHTML = submit.getAttribute("data-label");
+      submit.setAttribute("data-busy", "1");
+    } else {
+      if (submit.getAttribute("data-label")) submit.innerHTML = submit.getAttribute("data-label");
+      submit.removeAttribute("data-busy");
     }
+    submit.disabled = !!label;
+    syncPhoneState(form);
+  }
+
+  // The phone field is valid when it is empty (a number is optional) or when it
+  // holds exactly ten digits. Anything in between is marked invalid and blocks
+  // the Add / Save button, so a short number can never be submitted.
+  function syncPhoneState(form) {
+    if (!form || form.id !== "student-form") return false;
+    var phone = form.querySelector("#f-phone");
+    if (!phone) return false;
+    var digits = String(phone.value || "").replace(/\D/g, "");
+    var invalid = digits.length > 0 && digits.length !== 10;
+    var field = document.getElementById("f-phone-field") || phone.parentNode;
+    if (field && field.classList) field.classList.toggle("invalid", invalid);
+    phone.setAttribute("aria-invalid", invalid ? "true" : "false");
+    var msg = document.getElementById("f-phone-msg");
+    if (msg) {
+      msg.hidden = !invalid;
+      msg.textContent = invalid
+        ? "Enter a 10-digit mobile number. " + digits.length + " of 10 digits entered."
+        : "";
+    }
+    var submit = form.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = invalid || submit.getAttribute("data-busy") === "1";
+    return invalid;
   }
 
   /* ---------------- toasts ---------------- */
@@ -170,6 +197,7 @@
     else if (ui.modal.type === "confirm") html = D.modalConfirm(ui.modal);
     else if (ui.modal.type === "privacy") html = D.modalPrivacy();
     modalRoot.innerHTML = html;
+    syncPhoneState(modalRoot.querySelector("#student-form"));
     var focusEl = modalRoot.querySelector("input, select, textarea");
     if (focusEl && window.matchMedia("(min-width: 721px)").matches) {
       setTimeout(function () { try { focusEl.focus(); } catch (e) {} }, 40);
@@ -858,7 +886,11 @@
 
   document.addEventListener("input", function (event) {
     var field = event.target;
-    if (field && field.id === "f-phone") { digitsOnlyField(field, 10); return; }
+    if (field && field.id === "f-phone") {
+      digitsOnlyField(field, 10);
+      syncPhoneState(field.form || field.closest("form"));
+      return;
+    }
     if (field && field.id === "f-fee") { digitsOnlyField(field, 7); return; }
     if (event.target && event.target.id === "student-search") {
       ui.search = event.target.value;
