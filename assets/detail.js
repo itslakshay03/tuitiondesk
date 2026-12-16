@@ -1,0 +1,359 @@
+/* TuitionDesk — reminders, settings, drawer, modals and receipts */
+(function () {
+  "use strict";
+
+  var T = window.TD;
+  var P = window.TDPages;
+  var esc = T.esc, icons = T.icons;
+
+  var DEFAULT_TEMPLATE = "Namaste {parent} ji, {student} ki {month} ki tuition fees ₹{amount} pending hai. {note} UPI: {upi} — {centre}";
+
+  function settings() { return T.getDB().settings; }
+
+  function fillTemplate(tpl, vars) {
+    return String(tpl).replace(/\{(\w+)\}/g, function (match, key) {
+      return vars[key] != null ? vars[key] : "";
+    }).replace(/\s+—\s*$/, "").replace(/\s{2,}/g, " ").trim();
+  }
+
+  function reminderMessage(student, amount, month, earlier) {
+    var s = settings();
+    var vars = {
+      parent: student.parentName || "Parent",
+      student: student.name,
+      month: T.monthLabel(month),
+      amount: T.money(amount, { plain: true }),
+      centre: s.centreName || "",
+      upi: s.upiId || "",
+      note: s.reminderNote || ""
+    };
+    var text = fillTemplate(s.reminderTemplate || DEFAULT_TEMPLATE, vars);
+    if (earlier > 0) {
+      text += " (Isme ₹" + T.money(earlier, { plain: true }) + " pichhle mahino ka bhi shamil hai.)";
+    }
+    return text;
+  }
+
+  function whatsappLink(student, amount, month, earlier) {
+    var number = T.waNumber(student.phone);
+    var text = encodeURIComponent(reminderMessage(student, amount, month, earlier));
+    return "https://wa.me/" + number + "?text=" + text;
+  }
+
+  /* ---------------- reminders page ---------------- */
+
+  function viewReminders(state) {
+    var month = state.ui.feeMonth;
+    var rows = T.monthRows(month).filter(function (r) { return r.remaining > 0; });
+    var overdue = T.overdueByStudent(month);
+    var overdueMap = {};
+    overdue.forEach(function (o) { overdueMap[o.student.id] = o; });
+
+    var list = rows.length ? rows.map(function (r) {
+      var s = r.student;
+      var extra = overdueMap[s.id] ? overdueMap[s.id].amount : 0;
+      var totalDue = r.remaining + extra;
+      var message = reminderMessage(s, totalDue, month, extra);
+      var link = whatsappLink(s, totalDue, month, extra);
+      return '<article class="card card-pad" style="display:grid;gap:12px">' +
+        '<div class="row">' +
+          '<div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
+          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.className) + " · " + esc(s.batch) + " · " + esc(s.parentName || "Parent") + "</div></div>" +
+          '<div class="right" style="text-align:right"><div style="font-weight:700">' + T.money(totalDue) + "</div>" +
+            '<div class="small muted">' + (extra > 0 ? "includes earlier dues" : "this month") + "</div></div>" +
+        "</div>" +
+        '<div class="small" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:11px 13px;line-height:1.55;color:var(--text-2)">' + esc(message) + "</div>" +
+        '<div class="row">' +
+          '<a class="btn btn-wa" href="' + esc(link) + '" target="_blank" rel="noopener">' + icons.whatsapp + "Send on WhatsApp</a>" +
+          '<button class="btn" type="button" data-action="copy-reminder" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.copy + "Copy message</button>" +
+          '<button class="btn btn-ghost" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
+        "</div>" +
+      "</article>";
+    }).join("") : '<div class="empty">' + icons.check + "<strong>Everyone is up to date</strong><p>No pending fees for " + esc(T.monthLabel(month)) + ". Nothing to remind.</p></div>";
+
+    return '<div class="banner info">' + icons.info +
+        '<div class="grow">Reminders open WhatsApp with the message already written. You choose the contact and press send — TuitionDesk never messages anyone by itself.</div>' +
+      "</div>" +
+      '<div class="section-head"><h2>Pending for ' + esc(T.monthLabel(month)) + "</h2><span class=\"muted\">" + rows.length + " student" + (rows.length === 1 ? "" : "s") + "</span></div>" +
+      '<div style="display:grid;gap:12px">' + list + "</div>";
+  }
+
+  /* ---------------- settings page ---------------- */
+
+  function viewSettings(state) {
+    var s = state.db.settings;
+    var students = state.db.students.length;
+    var payments = state.db.payments.length;
+    var collected = state.db.payments.reduce(function (sum, p) { return sum + p.amount; }, 0);
+
+    return '<div class="settings-grid">' +
+      '<article class="card">' +
+        '<div class="card-head"><div><div class="card-title">Teacher &amp; centre</div><div class="card-sub">Used on receipts and reminders</div></div></div>' +
+        '<form class="card-pad stack" id="settings-form">' +
+          '<div class="form-grid">' +
+            '<div class="field"><label for="set-teacher">Your name</label><input class="input" id="set-teacher" name="teacherName" value="' + esc(s.teacherName) + '" /></div>' +
+            '<div class="field"><label for="set-centre">Centre name</label><input class="input" id="set-centre" name="centreName" value="' + esc(s.centreName) + '" /></div>' +
+            '<div class="field full"><label for="set-upi">UPI ID (shown in reminders &amp; receipts)</label><input class="input" id="set-upi" name="upiId" value="' + esc(s.upiId) + '" placeholder="name@bank" /></div>' +
+            '<div class="field full"><label for="set-note">Line added to reminders</label><input class="input" id="set-note" name="reminderNote" value="' + esc(s.reminderNote) + '" placeholder="Please pay before the 10th." /></div>' +
+            '<div class="field full"><label for="set-template">Reminder message template</label>' +
+              '<textarea class="input" id="set-template" name="reminderTemplate" rows="4">' + esc(s.reminderTemplate || DEFAULT_TEMPLATE) + "</textarea>" +
+              '<span class="hint">Placeholders: {parent} {student} {month} {amount} {centre} {upi} {note}</span></div>' +
+          "</div>" +
+          '<div class="row"><button class="btn btn-primary" type="submit">' + icons.check + "Save details</button>" +
+          '<button class="btn btn-ghost" type="button" data-action="reset-template">Reset message</button></div>' +
+        "</form>" +
+      "</article>" +
+
+      '<div class="stack">' +
+        '<article class="card">' +
+          '<div class="card-head"><div><div class="card-title">Appearance</div><div class="card-sub">Saved for this browser</div></div></div>' +
+          '<div class="card-pad row">' +
+            '<button class="btn' + (s.theme !== "dark" ? " btn-primary" : "") + '" type="button" data-action="theme-light">' + icons.sun + "Light</button>" +
+            '<button class="btn' + (s.theme === "dark" ? " btn-primary" : "") + '" type="button" data-action="theme-dark">' + icons.moon + "Dark</button>" +
+          "</div>" +
+        "</article>" +
+
+        '<article class="card">' +
+          '<div class="card-head"><div><div class="card-title">Data</div><div class="card-sub">' + students + " students · " + payments + " payments · " + T.money(collected) + " recorded</div></div></div>" +
+          '<div class="card-pad stack">' +
+            '<div class="row">' +
+              '<button class="btn" type="button" data-action="export-students">' + icons.download + "Students CSV</button>" +
+              '<button class="btn" type="button" data-action="export-payments">' + icons.download + "Payments CSV</button>" +
+            "</div>" +
+            '<div class="divider"></div>' +
+            '<div class="row">' +
+              '<button class="btn" type="button" data-action="backup">' + icons.download + "Download backup</button>" +
+              '<button class="btn" type="button" data-action="restore">' + icons.upload + "Restore backup</button>" +
+              '<input type="file" id="restore-input" accept="application/json,.json" class="hide" />' +
+            "</div>" +
+            '<p class="small muted">Backups are a single JSON file. Keep one before you switch laptops or browsers.</p>' +
+            '<div class="divider"></div>' +
+            '<div class="row">' +
+              '<button class="btn btn-danger" type="button" data-action="reset-demo">' + icons.refresh + "Reset demo data</button>" +
+              '<span class="small muted">Brings back the original 22 students and 6 months of records.</span>' +
+            "</div>" +
+          "</div>" +
+        "</article>" +
+      "</div>" +
+    "</div>";
+  }
+
+  /* ---------------- drawer ---------------- */
+
+  function drawer(state, studentId) {
+    var s = T.getStudent(studentId);
+    if (!s) return "";
+    var month = state.ui.feeMonth;
+    var months = T.lastMonths(month, 8).filter(function (m) { return m >= T.billingStart(); }).reverse();
+    var history = months.map(function (m) {
+      var row = T.studentMonth(s, m);
+      if (!row.joined) return "";
+      return '<div class="list-row">' +
+        '<div class="grow"><div class="person-name">' + esc(T.monthLabel(m)) + '</div><div class="when">' + (row.payments.length ? row.payments.length + " payment" + (row.payments.length > 1 ? "s" : "") : "No payment recorded") + "</div></div>" +
+        '<div style="text-align:right"><div class="amount">' + T.money(row.paid) + "</div>" + P.statusBadge(row.status) + "</div>" +
+      "</div>";
+    }).join("");
+
+    var all = T.paymentsFor(s.id).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var entries = all.length ? all.map(function (p) {
+      return '<div class="list-row">' +
+        '<div class="grow"><div class="person-name">' + T.money(p.amount) + " · " + esc(p.method) + "</div>" +
+        '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(T.monthLabel(p.month)) + (p.note ? " · " + esc(p.note) : "") + "</div></div>" +
+        '<button class="btn btn-sm btn-ghost" type="button" data-action="delete-payment" data-id="' + esc(p.id) + '" aria-label="Delete payment">' + icons.trash + "</button>" +
+      "</div>";
+    }).join("") : '<p class="small muted" style="padding:8px 12px">No payments recorded yet.</p>';
+
+    var total = all.reduce(function (sum, p) { return sum + p.amount; }, 0);
+    var current = T.studentMonth(s, month);
+
+    return '<div class="drawer-backdrop" data-action="close-drawer"></div>' +
+      '<aside class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + '">' +
+        '<div class="drawer-head">' +
+          '<div class="avatar" style="width:44px;height:44px;border-radius:13px;font-size:15px">' + esc(T.initials(s.name)) + "</div>" +
+          '<div class="grow"><div style="font-weight:700;font-size:16px">' + esc(s.name) + "</div>" +
+            '<div class="small muted">' + esc(s.className) + " · " + esc(s.batch) + " · joined " + esc(T.fmtDate(s.joinDate)) + "</div></div>" +
+          '<button class="btn btn-icon btn-ghost" type="button" data-action="close-drawer" aria-label="Close">' + icons.close + "</button>" +
+        "</div>" +
+        '<div class="drawer-body">' +
+          '<div class="drawer-section"><h4>Contact &amp; fee</h4><dl class="kv">' +
+            "<div><dt>Parent</dt><dd>" + esc(s.parentName || "—") + "</dd></div>" +
+            "<div><dt>Phone</dt><dd>" + esc(s.phone || "—") + "</dd></div>" +
+            "<div><dt>Monthly fee</dt><dd>" + T.money(s.monthlyFee) + "</dd></div>" +
+            "<div><dt>Total paid</dt><dd>" + T.money(total) + "</dd></div>" +
+            "<div><dt>" + esc(T.monthLabel(month)) + " status</dt><dd>" + P.statusBadge(current.status) + "</dd></div>" +
+            "<div><dt>Remaining this month</dt><dd>" + T.money(current.remaining) + "</dd></div>" +
+          "</dl></div>" +
+          '<div class="row">' +
+            '<button class="btn btn-primary" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
+            (current.remaining > 0 ? '<button class="btn btn-wa" type="button" data-action="remind-student" data-id="' + esc(s.id) + '">' + icons.whatsapp + "Remind</button>" : "") +
+            '<button class="btn" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "Edit</button>" +
+          "</div>" +
+          '<div class="drawer-section"><h4>Last 8 months</h4><div class="list" style="padding:0">' + history + "</div></div>" +
+          '<div class="drawer-section"><h4>Payment history (' + all.length + ")</h4><div class=\"list\" style=\"padding:0\">" + entries + "</div></div>" +
+        "</div>" +
+      "</aside>";
+  }
+
+  /* ---------------- modals ---------------- */
+
+  function modalShell(opts) {
+    return '<div class="modal-backdrop" data-action="close-modal">' +
+      '<div class="modal' + (opts.wide ? " wide" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(opts.title) + '" data-modal="' + esc(opts.kind) + '">' +
+        '<div class="modal-head"><div><h3>' + esc(opts.title) + "</h3>" + (opts.sub ? "<p>" + esc(opts.sub) + "</p>" : "") + "</div>" +
+          '<button class="btn btn-icon btn-ghost" type="button" data-action="close-modal" aria-label="Close">' + icons.close + "</button></div>" +
+        opts.body +
+      "</div></div>";
+  }
+
+  function modalStudent(state, studentId) {
+    var s = studentId ? T.getStudent(studentId) : null;
+    var d = s || { name: "", className: "", batch: "", parentName: "", phone: "", joinDate: T.todayISO(), monthlyFee: "" };
+    var body = '<form id="student-form" data-id="' + esc(s ? s.id : "") + '">' +
+      '<div class="modal-body">' +
+        '<div class="form-grid">' +
+          '<div class="field full"><label for="f-name">Student name *</label><input class="input" id="f-name" name="name" required value="' + esc(d.name) + '" placeholder="e.g. Aarav Sharma" /></div>' +
+          '<div class="field"><label for="f-class">Class *</label><input class="input" id="f-class" name="className" required list="class-list" value="' + esc(d.className) + '" placeholder="Class 10" />' +
+            '<datalist id="class-list">' + T.classList().map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join("") + "</datalist></div>" +
+          '<div class="field"><label for="f-batch">Batch</label><input class="input" id="f-batch" name="batch" list="batch-list" value="' + esc(d.batch) + '" placeholder="Batch A" />' +
+            '<datalist id="batch-list">' + T.batchList().map(function (b) { return '<option value="' + esc(b) + '"></option>'; }).join("") + "</datalist></div>" +
+          '<div class="field"><label for="f-parent">Parent name</label><input class="input" id="f-parent" name="parentName" value="' + esc(d.parentName) + '" placeholder="Parent / guardian" /></div>' +
+          '<div class="field"><label for="f-phone">Phone (WhatsApp)</label><input class="input" id="f-phone" name="phone" inputmode="tel" value="' + esc(d.phone) + '" placeholder="10-digit mobile" /></div>' +
+          '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(d.joinDate) + '" /></div>' +
+          '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="number" min="0" step="50" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
+        "</div>" +
+        '<p class="small muted">Phone is used only for the WhatsApp reminder link. Nothing is sent automatically.</p>' +
+      "</div>" +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
+        '<button class="btn btn-primary" type="submit">' + icons.check + (s ? "Save changes" : "Add student") + "</button>" +
+      "</div>" +
+    "</form>";
+    return modalShell({ kind: "student", title: s ? "Edit student" : "Add student", sub: s ? s.name : "New admission details", body: body });
+  }
+
+  function modalPayment(state, studentId, month) {
+    var s = T.getStudent(studentId);
+    if (!s) return "";
+    var row = T.studentMonth(s, month);
+    var body = '<form id="payment-form" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' +
+      '<div class="modal-body">' +
+        '<div class="row" style="justify-content:space-between;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">' +
+          '<div><div class="person-name">' + esc(s.name) + '</div><div class="small muted">' + esc(T.monthLabel(month)) + " · fee " + T.money(row.fee) + "</div></div>" +
+          '<div style="text-align:right"><div class="small muted">Already paid</div><div style="font-weight:700">' + T.money(row.paid) + "</div></div>" +
+          '<div style="text-align:right"><div class="small muted">Remaining</div><div style="font-weight:700;color:var(--unpaid)">' + T.money(row.remaining) + "</div></div>" +
+        "</div>" +
+        '<div class="form-grid">' +
+          '<div class="field"><label for="p-amount">Amount received (₹) *</label><input class="input" id="p-amount" name="amount" type="number" min="1" step="1" required value="' + (row.remaining || "") + '" /></div>' +
+          '<div class="field"><label for="p-date">Payment date</label><input class="input" id="p-date" name="date" type="date" value="' + T.todayISO() + '" /></div>' +
+          '<div class="field"><label for="p-method">Method</label><select class="select" id="p-method" name="method">' +
+            ["UPI", "Cash", "Bank Transfer", "Card", "Cheque"].map(function (m) { return "<option>" + m + "</option>"; }).join("") +
+          "</select></div>" +
+          '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" /></div>' +
+        "</div>" +
+        '<div class="row">' +
+          '<button class="btn btn-sm" type="button" data-action="fill-full" data-amount="' + row.remaining + '">Full remaining</button>' +
+          '<button class="btn btn-sm" type="button" data-action="fill-half" data-amount="' + Math.round(row.remaining / 2) + '">Half</button>' +
+          (row.status !== "unpaid" ? '<span class="small muted">This will be added to the existing ' + T.money(row.paid) + ".</span>" : "") +
+        "</div>" +
+        (row.remaining <= 0 ? '<div class="banner info">' + icons.info + '<div class="grow">This month is already fully paid. Adding more will record an advance.</div></div>' : "") +
+      "</div>" +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
+        '<button class="btn btn-primary" type="submit">' + icons.check + "Save payment</button>" +
+      "</div>" +
+    "</form>";
+    return modalShell({ kind: "payment", title: "Record payment", sub: s.name + " · " + T.monthLabel(month), body: body });
+  }
+
+  function receiptMarkup(student, month, forDownload) {
+    var row = T.studentMonth(student, month);
+    var s = settings();
+    var last = row.payments[row.payments.length - 1];
+    var no = "TD-" + String(month).replace("-", "") + "-" + String(student.id).replace(/\D/g, "").slice(-3);
+    var lines = row.payments.map(function (p) {
+      return '<div class="receipt-row"><span>' + esc(T.fmtDate(p.date)) + " · " + esc(p.method) + (p.note ? " · " + esc(p.note) : "") + "</span><strong>" + T.money(p.amount) + "</strong></div>";
+    }).join("");
+    return '<div class="receipt">' +
+      '<div class="receipt-head"><div><div class="receipt-title">' + esc(s.centreName || "Tuition Centre") + "</div>" +
+        '<div class="receipt-muted">Fee receipt · ' + esc(no) + "</div></div>" +
+        '<div style="text-align:right"><div class="receipt-muted">Date</div><div style="font-weight:650">' + esc(T.fmtDate(last ? last.date : T.todayISO())) + "</div></div></div>" +
+      '<div class="receipt-rows">' +
+        '<div class="receipt-row"><span>Student</span><strong>' + esc(student.name) + "</strong></div>" +
+        '<div class="receipt-row"><span>Class / batch</span><strong>' + esc(student.className) + " · " + esc(student.batch) + "</strong></div>" +
+        '<div class="receipt-row"><span>Parent</span><strong>' + esc(student.parentName || "—") + "</strong></div>" +
+        '<div class="receipt-row"><span>Fee month</span><strong>' + esc(T.monthLabel(month)) + "</strong></div>" +
+        '<div class="receipt-row"><span>Monthly fee</span><strong>' + T.money(row.fee) + "</strong></div>" +
+      "</div>" +
+      '<div class="receipt-rows" style="border-top:1px dashed #d1d5db;padding-top:12px">' + lines + "</div>" +
+      '<div class="receipt-row receipt-total"><span>Total received</span><strong>' + T.money(row.paid) + "</strong></div>" +
+      (row.remaining > 0 ? '<div class="receipt-row" style="margin-top:6px"><span>Balance due</span><strong>' + T.money(row.remaining) + "</strong></div>" : "") +
+      '<div class="receipt-foot"><div class="receipt-muted">' + (s.upiId ? "UPI: " + esc(s.upiId) + "<br/>" : "") + "Thank you for your payment.</div>" +
+        '<div class="sign-line">' + esc(s.teacherName || "Teacher") + "</div></div>" +
+    "</div>";
+  }
+
+  function modalReceipt(state, studentId, month) {
+    var s = T.getStudent(studentId);
+    if (!s) return "";
+    var row = T.studentMonth(s, month);
+    if (!row.paid) {
+      return modalShell({ kind: "receipt", title: "No receipt yet", sub: s.name + " · " + T.monthLabel(month), body: '<div class="modal-body"><div class="banner info">' + icons.info + '<div class="grow">No payment has been recorded for this month yet, so there is nothing to receipt.</div></div></div><div class="modal-foot"><button class="btn" type="button" data-action="close-modal">Close</button></div>' });
+    }
+    var body = '<div class="modal-body">' + receiptMarkup(s, month) + "</div>" +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">Close</button>' +
+        '<button class="btn" type="button" data-action="download-receipt" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.download + "Download</button>" +
+        '<button class="btn btn-primary" type="button" data-action="print-receipt">' + icons.print + "Print / Save PDF</button>" +
+      "</div>";
+    return modalShell({ kind: "receipt", title: "Fee receipt", sub: s.name + " · " + T.monthLabel(month), body: body });
+  }
+
+  function modalConfirm(opts) {
+    var body = '<div class="modal-body"><p style="font-size:14px;line-height:1.6">' + esc(opts.message) + "</p></div>" +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
+        '<button class="btn ' + (opts.danger ? "btn-danger" : "btn-primary") + '" type="button" data-action="confirm-' + esc(opts.kind) + '"' +
+          (opts.id ? ' data-id="' + esc(opts.id) + '"' : "") + (opts.month ? ' data-month="' + esc(opts.month) + '"' : "") + ">" +
+          esc(opts.confirmLabel || "Confirm") + "</button>" +
+      "</div>";
+    return modalShell({ kind: "confirm", title: opts.title, sub: opts.sub, body: body });
+  }
+
+  function standaloneReceiptHTML(student, month) {
+    var s = settings();
+    var inner = receiptMarkup(student, month, true)
+      .replace(/var\(--[^)]+\)/g, "#111827");
+    return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"/>" +
+      '<meta name="viewport" content="width=device-width, initial-scale=1"/>' +
+      "<title>Receipt — " + esc(student.name) + " — " + esc(T.monthLabel(month)) + "</title>" +
+      "<style>body{margin:0;padding:28px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827}" +
+      ".sheet{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:26px;box-shadow:0 10px 30px rgba(0,0,0,.08)}" +
+      ".receipt-head{display:flex;justify-content:space-between;gap:14px;padding-bottom:12px;border-bottom:2px solid #111827}" +
+      ".receipt-title{font-size:17px;font-weight:750}.receipt-muted{color:#6b7280;font-size:12px}" +
+      ".receipt-rows{display:grid;gap:8px;margin:14px 0}" +
+      ".receipt-row{display:flex;justify-content:space-between;gap:12px;font-size:13px}" +
+      ".receipt-row span:first-child{color:#6b7280}.receipt-total{border-top:1px dashed #d1d5db;padding-top:10px;font-size:15px}" +
+      ".receipt-foot{margin-top:16px;padding-top:12px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:flex-end}" +
+      ".sign-line{width:150px;border-top:1px solid #9ca3af;padding-top:5px;font-size:11.5px;color:#6b7280;text-align:center}" +
+      ".print{position:fixed;top:16px;right:16px;padding:9px 14px;border-radius:10px;border:1px solid #d1d5db;background:#111827;color:#fff;font-weight:600;cursor:pointer}" +
+      "@media print{.print{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none;padding:0}}</style></head><body>" +
+      '<button class="print" onclick="window.print()">Print / Save PDF</button>' +
+      '<div class="sheet">' + inner + "</div></body></html>";
+  }
+
+  window.TDDetail = {
+    DEFAULT_TEMPLATE: DEFAULT_TEMPLATE,
+    reminderMessage: reminderMessage,
+    whatsappLink: whatsappLink,
+    viewReminders: viewReminders,
+    viewSettings: viewSettings,
+    drawer: drawer,
+    modalStudent: modalStudent,
+    modalPayment: modalPayment,
+    modalReceipt: modalReceipt,
+    modalConfirm: modalConfirm,
+    receiptMarkup: receiptMarkup,
+    standaloneReceiptHTML: standaloneReceiptHTML,
+    settings: settings
+  };
+})();
