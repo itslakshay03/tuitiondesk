@@ -121,9 +121,18 @@
     );
   }
 
+  // The theme is a device preference: sign-in, create account and the reset
+  // screens use it too, instead of falling back to light.
+  function applySavedTheme() {
+    var saved = "";
+    try { saved = (window.TDCloud && window.TDCloud.localTheme()) || ""; } catch (err) { saved = ""; }
+    if (window.TD && window.TD.applyTheme) window.TD.applyTheme(saved || "light");
+  }
+
   function render(nextMode) {
     if (nextMode) mode = nextMode;
     busy = false;
+    applySavedTheme();
     if (mode === "signup") appEl.innerHTML = viewSignUp();
     else if (mode === "reset") appEl.innerHTML = viewReset();
     else if (mode === "newpassword") appEl.innerHTML = viewNewPassword();

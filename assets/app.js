@@ -932,7 +932,11 @@
       var data = await TDStore.load();
       session.signedIn = true;
       T.setDB(data);
-      T.applyTheme(data.settings.theme || TDCloud.localTheme() || "light");
+      var theme = data.settings.theme || TDCloud.localTheme() || "light";
+      T.applyTheme(theme);
+      // Keep the device copy in step with the account, so the sign-in screen
+      // shows the same theme after signing out.
+      TDCloud.rememberTheme(theme);
       var wanted = routeFromHash() || "dashboard";
       ui.route = wanted;
       ui.feeMonth = T.currentMonthKey();
