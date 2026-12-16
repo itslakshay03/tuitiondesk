@@ -1,0 +1,465 @@
+/*
+ * TuitionDesk — cloud: Supabase auth + data access, and the app-level store.
+ *
+ * Talks to Supabase's HTTP API directly (GoTrue for auth, PostgREST for data)
+ * with fetch. No SDK, no build step: the whole app stays a static site.
+ *
+ * The anon key in config.js is a public key: it only identifies the project.
+ * Row level security in the database is what stops one teacher from reading
+ * another teacher's rows. The service-role key is never used in the browser.
+ */
+(function () {
+  "use strict";
+
+  var cfg = window.TD_CONFIG || {};
+  var SESSION_KEY = "tuitiondesk.session.v1";
+  var THEME_KEY = "tuitiondesk.theme.v1";
+
+  var session = null;
+
+  function base() { return String(cfg.supabaseUrl || "").replace(/\/+$/, ""); }
+  function anonKey() { return String(cfg.supabaseAnonKey || ""); }
+  function configured() { return !!(base() && anonKey()); }
+
+  function nowSeconds() { return Math.floor(Date.now() / 1000); }
+
+  /* ---------------- session storage ---------------- */
+
+  function readStored() {
+    try {
+      var raw = window.localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.access_token || !parsed.refresh_token) return null;
+      return parsed;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function store(s) {
+    session = s;
+    try {
+      if (s) window.localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      else window.localStorage.removeItem(SESSION_KEY);
+    } catch (err) { /* private mode: keep it in memory only */ }
+  }
+
+  function normalise(data) {
+    if (!data || !data.access_token) return null;
+    return {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: data.expires_at || (nowSeconds() + (data.expires_in || 3600)),
+      user: data.user || (session && session.user) || null
+    };
+  }
+
+  /* ---------------- http ---------------- */
+
+  function messageFrom(data, status) {
+    var raw = data && (data.msg || data.message || data.error_description || data.error);
+    if (typeof raw === "object" && raw) raw = raw.message || JSON.stringify(raw);
+    var text = String(raw || ("Request failed (" + status + ")"));
+    var map = {
+      "Invalid login credentials": "That email or password is not right.",
+      "Email not confirmed": "This email is not confirmed yet. Check your inbox for the confirmation link.",
+      "User already registered": "An account with this email already exists. Try signing in instead.",
+      "Signups not allowed for this instance": "New sign-ups are turned off for this project.",
+      "Email rate limit exceeded": "Too many emails sent just now. Wait a few minutes and try again.",
+      "Password should be at least 6 characters": "Use at least 6 characters for the password.",
+      "New password should be different from the old password": "That is your current password. Pick a new one."
+    };
+    return map[text] || text;
+  }
+
+  async function authRequest(path, options) {
+    var opts = options || {};
+    var res = await fetch(base() + path, {
+      method: opts.method || "POST",
+      headers: Object.assign({
+        "apikey": anonKey(),
+        "Content-Type": "application/json"
+      }, opts.headers || {}),
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+    });
+    var text = await res.text();
+    var data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (err) { data = { message: text }; }
+    if (!res.ok) {
+      var error = new Error(messageFrom(data, res.status));
+      error.status = res.status;
+      error.code = data && (data.error_code || data.code);
+      error.raw = data;
+      throw error;
+    }
+    return data;
+  }
+
+  async function ensureFresh() {
+    if (!session) session = readStored();
+    if (!session) return null;
+    if (session.expires_at && session.expires_at - 60 > nowSeconds()) return session;
+    try {
+      var data = await authRequest("/auth/v1/token?grant_type=refresh_token", {
+        body: { refresh_token: session.refresh_token }
+      });
+      var next = normalise(data);
+      if (!next) throw new Error("Could not refresh the session.");
+      store(next);
+      return session;
+    } catch (err) {
+      store(null);
+      return null;
+    }
+  }
+
+  async function rest(path, options) {
+    var opts = options || {};
+    var current = await ensureFresh();
+    if (!current) {
+      var authError = new Error("Please sign in again.");
+      authError.status = 401;
+      throw authError;
+    }
+    var headers = {
+      "apikey": anonKey(),
+      "Authorization": "Bearer " + current.access_token,
+      "Content-Type": "application/json"
+    };
+    if (opts.prefer) headers["Prefer"] = opts.prefer;
+    var res = await fetch(base() + "/rest/v1" + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+    });
+    var text = await res.text();
+    var data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (err) { data = { message: text }; }
+
+    if (res.status === 401) {
+      store(null);
+      var expired = new Error("Your session expired. Please sign in again.");
+      expired.status = 401;
+      throw expired;
+    }
+    if (!res.ok) {
+      var error = new Error(messageFrom(data, res.status));
+      error.status = res.status;
+      error.code = data && data.code;
+      error.raw = data;
+      throw error;
+    }
+    return data;
+  }
+
+  /* ---------------- auth ---------------- */
+
+  function user() { return session ? session.user : null; }
+  function userId() { return session && session.user ? session.user.id : null; }
+  function email() { return session && session.user ? session.user.email || "" : ""; }
+  function hasSession() { return !!session; }
+
+  async function restoreSession() {
+    var current = await ensureFresh();
+    return !!current;
+  }
+
+  async function signIn(emailAddress, password) {
+    var data = await authRequest("/auth/v1/token?grant_type=password", {
+      body: { email: emailAddress, password: password }
+    });
+    var next = normalise(data);
+    if (!next) throw new Error("Could not sign in.");
+    store(next);
+    return next;
+  }
+
+  async function signUp(emailAddress, password) {
+    var data = await authRequest("/auth/v1/signup", { body: { email: emailAddress, password: password } });
+    // With email confirmation off, Supabase returns a session straight away.
+    var next = normalise(data);
+    if (next) store(next);
+    return { session: next, needsConfirmation: !next, user: data && data.user ? data.user : null };
+  }
+
+  async function signOut() {
+    try { await authRequest("/auth/v1/logout", { method: "POST", headers: { "Authorization": "Bearer " + (session ? session.access_token : "") } }); } catch (err) { /* already gone */ }
+    store(null);
+  }
+
+  async function sendReset(emailAddress) {
+    var redirect = window.location.origin + window.location.pathname;
+    await authRequest("/auth/v1/recover", { body: { email: emailAddress, gotrue_meta_security: {}, redirect_to: redirect } });
+  }
+
+  async function updatePassword(password) {
+    await ensureFresh();
+    if (!session) throw new Error("Please sign in again.");
+    await authRequest("/auth/v1/user", {
+      method: "PUT",
+      headers: { "Authorization": "Bearer " + session.access_token },
+      body: { password: password }
+    });
+  }
+
+  /* ---------------- recovery / confirmation links ---------------- */
+  // Supabase sends people back with tokens in the URL hash, e.g.
+  //   #access_token=...&refresh_token=...&type=recovery
+  // Pick them up, store the session and clean the URL so the app's own
+  // #/route hashes keep working.
+  function absorbRedirect() {
+    var hash = String(window.location.hash || "");
+    if (hash.indexOf("access_token=") === -1 && hash.indexOf("error_description=") === -1) return null;
+    var params = new URLSearchParams(hash.replace(/^#/, ""));
+    var type = params.get("type");
+    var errorDescription = params.get("error_description");
+    var result = { type: type, error: errorDescription || null };
+    if (params.get("access_token")) {
+      store({
+        access_token: params.get("access_token"),
+        refresh_token: params.get("refresh_token"),
+        expires_at: Number(params.get("expires_at")) || (nowSeconds() + 3600),
+        user: null
+      });
+    }
+    try {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/dashboard");
+    } catch (err) { /* ignore */ }
+    return result;
+  }
+
+  /* ---------------- theme (kept on this device only) ---------------- */
+  function localTheme() {
+    try { return window.localStorage.getItem(THEME_KEY) || ""; } catch (err) { return ""; }
+  }
+  function rememberTheme(theme) {
+    try { window.localStorage.setItem(THEME_KEY, theme === "dark" ? "dark" : "light"); } catch (err) { /* ignore */ }
+  }
+
+  /* ================================================================
+   * Store: the app's view of the data, backed by Postgres
+   * ================================================================ */
+
+  function studentFromRow(row) {
+    return {
+      id: row.id,
+      name: row.name || "",
+      className: row.class_name || "",
+      batch: row.batch || "",
+      parentName: row.parent_name || "",
+      phone: row.phone || "",
+      joinDate: row.join_date || "",
+      monthlyFee: Number(row.monthly_fee) || 0
+    };
+  }
+
+  function studentToRow(student) {
+    return {
+      name: student.name,
+      class_name: student.className || "",
+      batch: student.batch || "",
+      parent_name: student.parentName || "",
+      phone: student.phone || "",
+      join_date: student.joinDate || null,
+      monthly_fee: Math.max(0, Math.round(Number(student.monthlyFee) || 0))
+    };
+  }
+
+  function paymentFromRow(row) {
+    return {
+      id: row.id,
+      studentId: row.student_id,
+      month: row.month,
+      amount: Number(row.amount) || 0,
+      date: row.paid_on || (row.month + "-01"),
+      method: row.method || "Cash",
+      note: row.note || ""
+    };
+  }
+
+  function settingsFromRow(row) {
+    var r = row || {};
+    return {
+      teacherName: r.teacher_name || "",
+      centreName: r.centre_name || "",
+      upiId: r.upi_id || "",
+      reminderNote: r.reminder_note || "",
+      reminderTemplate: r.reminder_template || "",
+      theme: r.theme === "dark" ? "dark" : "light"
+    };
+  }
+
+  function settingsToRow(settings) {
+    return {
+      teacher_name: settings.teacherName || "",
+      centre_name: settings.centreName || "",
+      upi_id: settings.upiId || "",
+      reminder_note: settings.reminderNote || "",
+      reminder_template: settings.reminderTemplate || null,
+      theme: settings.theme === "dark" ? "dark" : "light"
+    };
+  }
+
+  var Store = {
+    async load() {
+      await ensureFresh();
+      var uid = userId();
+      if (!uid) throw new Error("Please sign in again.");
+      var results = await Promise.all([
+        rest("/students?select=*&owner_id=eq." + uid + "&order=name.asc"),
+        rest("/payments?select=*&owner_id=eq." + uid + "&order=paid_on.asc"),
+        rest("/profiles?select=*&id=eq." + uid)
+      ]);
+      var students = (results[0] || []).map(studentFromRow);
+      var payments = (results[1] || []).map(paymentFromRow);
+      var profileRow = (results[2] || [])[0];
+
+      if (!profileRow) {
+        // The signup trigger normally creates this; make one if it is missing.
+        var created = await rest("/profiles?select=*", {
+          method: "POST",
+          prefer: "return=representation",
+          body: { id: uid }
+        });
+        profileRow = (created || [])[0] || {};
+      }
+
+      return {
+        version: 2,
+        settings: settingsFromRow(profileRow),
+        students: students,
+        payments: payments
+      };
+    },
+
+    async addStudent(student) {
+      var rows = await rest("/students?select=*", {
+        method: "POST",
+        prefer: "return=representation",
+        body: studentToRow(student)
+      });
+      return studentFromRow((rows || [])[0] || {});
+    },
+
+    async updateStudent(id, student) {
+      var rows = await rest("/students?id=eq." + encodeURIComponent(id) + "&select=*", {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: studentToRow(student)
+      });
+      return studentFromRow((rows || [])[0] || {});
+    },
+
+    async deleteStudent(id) {
+      await rest("/students?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+    },
+
+    async addPayment(payment) {
+      var rows = await rest("/payments?select=*", {
+        method: "POST",
+        prefer: "return=representation",
+        body: {
+          student_id: payment.studentId,
+          month: payment.month,
+          amount: Math.max(1, Math.round(Number(payment.amount) || 0)),
+          paid_on: payment.date || null,
+          method: payment.method || "Cash",
+          note: payment.note || ""
+        }
+      });
+      return paymentFromRow((rows || [])[0] || {});
+    },
+
+    async deletePayment(id) {
+      await rest("/payments?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+    },
+
+    async saveSettings(settings) {
+      var uid = userId();
+      if (!uid) throw new Error("Please sign in again.");
+      var body = settingsToRow(settings);
+      body.id = uid;
+      var rows = await rest("/profiles?select=*", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=representation",
+        body: body
+      });
+      return settingsFromRow((rows || [])[0] || {});
+    },
+
+    async loadDemo() {
+      await rest("/rpc/load_demo_data", { method: "POST", body: {} });
+      return Store.load();
+    },
+
+    // Restore a JSON backup into the signed-in account. New ids are minted by
+    // the database, so payments are re-pointed at the students they belong to.
+    async importBackup(payload) {
+      var students = Array.isArray(payload && payload.students) ? payload.students : [];
+      var payments = Array.isArray(payload && payload.payments) ? payload.payments : [];
+      if (!students.length) throw new Error("That backup has no students in it.");
+
+      var inserted = await rest("/students?select=*", {
+        method: "POST",
+        prefer: "return=representation",
+        body: students.map(function (s) {
+          return studentToRow({
+            name: s.name, className: s.className, batch: s.batch, parentName: s.parentName,
+            phone: s.phone, joinDate: s.joinDate, monthlyFee: s.monthlyFee
+          });
+        })
+      });
+
+      var byName = {};
+      (inserted || []).forEach(function (row) {
+        byName[(row.name || "").trim().toLowerCase() + "|" + (row.class_name || "")] = row.id;
+      });
+      var byOldId = {};
+      students.forEach(function (s) {
+        var key = String(s.name || "").trim().toLowerCase() + "|" + (s.className || "");
+        if (byName[key]) byOldId[s.id] = byName[key];
+      });
+
+      var rows = payments.map(function (p) {
+        var newId = byOldId[p.studentId];
+        if (!newId) return null;
+        return {
+          student_id: newId,
+          month: p.month,
+          amount: Math.max(1, Math.round(Number(p.amount) || 0)),
+          paid_on: p.date || (p.month + "-01"),
+          method: p.method || "Cash",
+          note: p.note || ""
+        };
+      }).filter(Boolean);
+
+      if (rows.length) {
+        await rest("/payments", { method: "POST", prefer: "return=minimal", body: rows });
+      }
+      if (payload && payload.settings) {
+        await Store.saveSettings(Object.assign({}, settingsFromRow(payload.settings), { theme: payload.settings.theme }));
+      }
+      return Store.load();
+    }
+  };
+
+  window.TDCloud = {
+    configured: configured,
+    absorbRedirect: absorbRedirect,
+    restoreSession: restoreSession,
+    signIn: signIn,
+    signUp: signUp,
+    signOut: signOut,
+    sendReset: sendReset,
+    updatePassword: updatePassword,
+    user: user,
+    userId: userId,
+    email: email,
+    hasSession: hasSession,
+    localTheme: localTheme,
+    rememberTheme: rememberTheme
+  };
+
+  window.TDStore = Store;
+})();

@@ -1,0 +1,242 @@
+/* TuitionDesk — sign in, sign up, password reset */
+(function () {
+  "use strict";
+
+  var C = window.TDCloud;
+  var esc = window.TD.esc;
+  var icons = window.TD.icons;
+
+  var appEl = document.getElementById("app");
+  var mode = "signin";
+  var busy = false;
+  var notice = "";
+  var errorText = "";
+
+  function mark() {
+    return '<div class="auth-mark" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">' +
+        '<path d="M6 7h12"/><path d="M6 12h8"/><path d="M6 17h10"/></svg></div>';
+  }
+
+  function shell(inner) {
+    return '<div class="auth">' +
+      '<div class="auth-card">' +
+        '<div class="auth-brand">' + mark() +
+          '<div><div class="auth-name">TuitionDesk</div><div class="auth-sub">Fee manager for tuition teachers</div></div>' +
+        "</div>" +
+        inner +
+        '<p class="auth-foot">Your students and fees stay private to your account. Nobody else can see them.</p>' +
+      "</div>" +
+    "</div>";
+  }
+
+  function alerts() {
+    var out = "";
+    if (errorText) out += '<div class="auth-alert err" role="alert">' + icons.alert + "<span>" + esc(errorText) + "</span></div>";
+    if (notice) out += '<div class="auth-alert info" role="status">' + icons.info + "<span>" + esc(notice) + "</span></div>";
+    return out;
+  }
+
+  function field(id, label, type, value, extra) {
+    return '<div class="field"><label for="' + id + '">' + esc(label) + "</label>" +
+      '<input class="input" id="' + id + '" name="' + id + '" type="' + type + '"' +
+      (type === "email" ? ' inputmode="email" autocapitalize="none" autocomplete="email"' : "") +
+      (type === "password" ? ' autocomplete="' + (extra || "current-password") + '"' : "") +
+      ' value="' + esc(value || "") + '"' + (extra === "new-password" ? ' minlength="6"' : "") + " /></div>";
+  }
+
+  function button(label, extraClass) {
+    return '<button class="btn btn-primary auth-submit' + (extraClass || "") + '" type="submit"' +
+      (busy ? " disabled" : "") + ">" + (busy ? "Please wait…" : esc(label)) + "</button>";
+  }
+
+  function viewSignIn() {
+    return shell(
+      "<h1>Welcome back</h1>" +
+      '<p class="auth-lead">Sign in to see your students and this month\'s fees.</p>' +
+      alerts() +
+      '<form id="auth-signin-form" autocomplete="on">' +
+        field("signin-email", "Email", "email", "") +
+        field("signin-password", "Password", "password", "") +
+        button("Sign in") +
+      "</form>" +
+      '<div class="auth-links">' +
+        '<button class="link-btn" type="button" data-auth="forgot">Forgot password?</button>' +
+        '<button class="link-btn" type="button" data-auth="signup">New here? Create an account</button>' +
+      "</div>"
+    );
+  }
+
+  function viewSignUp() {
+    return shell(
+      "<h1>Create your account</h1>" +
+      '<p class="auth-lead">One account per teacher. Your data is yours alone.</p>' +
+      alerts() +
+      '<form id="auth-signup-form" autocomplete="on">' +
+        field("signup-email", "Email", "email", "") +
+        field("signup-password", "Password (at least 6 characters)", "password", "", "new-password") +
+        field("signup-password2", "Confirm password", "password", "", "new-password") +
+        button("Create account") +
+      "</form>" +
+      '<div class="auth-links">' +
+        '<button class="link-btn" type="button" data-auth="signin">Already have an account? Sign in</button>' +
+      "</div>"
+    );
+  }
+
+  function viewReset() {
+    return shell(
+      "<h1>Reset your password</h1>" +
+      '<p class="auth-lead">Enter your email and we will send you a reset link.</p>' +
+      alerts() +
+      '<form id="auth-reset-form" autocomplete="on">' +
+        field("reset-email", "Email", "email", "") +
+        button("Send reset link") +
+      "</form>" +
+      '<div class="auth-links"><button class="link-btn" type="button" data-auth="signin">Back to sign in</button></div>'
+    );
+  }
+
+  function viewNewPassword() {
+    return shell(
+      "<h1>Set a new password</h1>" +
+      '<p class="auth-lead">Choose a password you have not used here before.</p>' +
+      alerts() +
+      '<form id="auth-newpassword-form">' +
+        field("newpass-1", "New password", "password", "", "new-password") +
+        field("newpass-2", "Confirm new password", "password", "", "new-password") +
+        button("Save password") +
+      "</form>"
+    );
+  }
+
+  function viewCheckEmail(address) {
+    return shell(
+      "<h1>Check your email</h1>" +
+      '<p class="auth-lead">We sent a link to <strong>' + esc(address) + "</strong>. Open it on this device to finish setting up.</p>" +
+      alerts() +
+      '<div class="auth-links"><button class="link-btn" type="button" data-auth="signin">Back to sign in</button></div>'
+    );
+  }
+
+  function render(nextMode) {
+    if (nextMode) mode = nextMode;
+    busy = false;
+    if (mode === "signup") appEl.innerHTML = viewSignUp();
+    else if (mode === "reset") appEl.innerHTML = viewReset();
+    else if (mode === "newpassword") appEl.innerHTML = viewNewPassword();
+    else if (mode === "checkemail") appEl.innerHTML = viewCheckEmail(pendingEmail);
+    else appEl.innerHTML = viewSignIn();
+    var first = appEl.querySelector("input");
+    if (first && window.matchMedia("(min-width: 721px)").matches) {
+      setTimeout(function () { try { first.focus(); } catch (err) {} }, 60);
+    }
+  }
+
+  var pendingEmail = "";
+
+  function setBusy(value) {
+    busy = value;
+    var btn = appEl.querySelector(".auth-submit");
+    if (btn) {
+      btn.disabled = value;
+      btn.textContent = value ? "Please wait…" : btn.getAttribute("data-label") || btn.textContent;
+    }
+  }
+
+  function fail(err) {
+    busy = false;
+    errorText = (err && err.message) || "Something went wrong. Try again.";
+    notice = "";
+    render();
+  }
+
+  function startApp() {
+    errorText = "";
+    notice = "";
+    busy = false;
+    if (window.TuitionDesk && window.TuitionDesk.start) {
+      window.TuitionDesk.start();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var el = event.target.closest("[data-auth]");
+    if (!el) return;
+    errorText = "";
+    notice = "";
+    render(el.getAttribute("data-auth"));
+  });
+
+  document.addEventListener("submit", async function (event) {
+    var form = event.target;
+    if (!form || !form.id || String(form.id).indexOf("auth-") !== 0) return;
+    event.preventDefault();
+    if (busy) return;
+
+    var data = new FormData(form);
+    busy = true;
+    errorText = "";
+    notice = "";
+    var btn = form.querySelector(".auth-submit");
+    if (btn) { btn.disabled = true; btn.textContent = "Please wait…"; }
+
+    try {
+      if (form.id === "auth-signin-form") {
+        await C.signIn(String(data.get("signin-email") || "").trim(), String(data.get("signin-password") || ""));
+        startApp();
+        return;
+      }
+
+      if (form.id === "auth-signup-form") {
+        var email = String(data.get("signup-email") || "").trim();
+        var password = String(data.get("signup-password") || "");
+        var confirm = String(data.get("signup-password2") || "");
+        if (password.length < 6) throw new Error("Use at least 6 characters for the password.");
+        if (password !== confirm) throw new Error("The two passwords do not match.");
+        var result = await C.signUp(email, password);
+        if (result.needsConfirmation) {
+          pendingEmail = email;
+          busy = false;
+          mode = "checkemail";
+          render("checkemail");
+          return;
+        }
+        startApp();
+        return;
+      }
+
+      if (form.id === "auth-reset-form") {
+        var resetEmail = String(data.get("reset-email") || "").trim();
+        if (!resetEmail) throw new Error("Enter the email you signed up with.");
+        await C.sendReset(resetEmail);
+        pendingEmail = resetEmail;
+        busy = false;
+        mode = "checkemail";
+        notice = "If that email has an account, the reset link is on its way.";
+        render("checkemail");
+        return;
+      }
+
+      if (form.id === "auth-newpassword-form") {
+        var next = String(data.get("newpass-1") || "");
+        var next2 = String(data.get("newpass-2") || "");
+        if (next.length < 6) throw new Error("Use at least 6 characters for the password.");
+        if (next !== next2) throw new Error("The two passwords do not match.");
+        await C.updatePassword(next);
+        startApp();
+        return;
+      }
+    } catch (err) {
+      fail(err);
+    }
+  });
+
+  window.TDAuth = {
+    render: render,
+    startWithRecovery: function () { busy = false; render("newpassword"); },
+    startWithError: function (message) { errorText = message; busy = false; render("signin"); }
+  };
+})();

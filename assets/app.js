@@ -16,7 +16,23 @@
   var routes = ["dashboard", "students", "fees", "reminders", "settings"];
 
   function db() { return T.getDB(); }
-  function persist() { T.save(db()); }
+
+  function errorText(err) {
+    if (err && err.message) return err.message;
+    return "Could not reach the server. Check your connection and try again.";
+  }
+
+  function busy(form, label) {
+    var submit = form ? form.querySelector('button[type="submit"]') : null;
+    if (!submit) return;
+    submit.disabled = !!label;
+    if (label) {
+      submit.setAttribute("data-label", submit.innerHTML);
+      submit.textContent = label;
+    } else if (submit.getAttribute("data-label")) {
+      submit.innerHTML = submit.getAttribute("data-label");
+    }
+  }
 
   /* ---------------- toasts ---------------- */
 
@@ -109,12 +125,14 @@
 
   function setTheme(theme) {
     db().settings.theme = theme;
-    persist();
     T.applyTheme(theme);
+    if (window.TDCloud) TDCloud.rememberTheme(theme);
     render();
+    // Remember it on the account too, so it follows the teacher to another device.
+    TDStore.saveSettings(db().settings).catch(function () { /* the device keeps the theme anyway */ });
   }
 
-  function saveStudent(form) {
+  async function saveStudent(form) {
     var data = new FormData(form);
     var name = String(data.get("name") || "").trim();
     var className = String(data.get("className") || "").trim();
@@ -128,7 +146,6 @@
     if (phone && phone.length !== 10) { toast("Phone number should be 10 digits.", "err"); return; }
 
     var record = {
-      id: id || T.uid("stu"),
       name: name,
       className: className,
       batch: String(data.get("batch") || "").trim(),
@@ -138,20 +155,29 @@
       monthlyFee: fee
     };
 
-    if (id) {
-      var index = db().students.findIndex(function (s) { return s.id === id; });
-      if (index > -1) db().students[index] = record;
-      toast(name + "'s details updated.");
-    } else {
-      db().students.push(record);
-      toast(name + " added to your students.");
+    busy(form, "Saving…");
+    try {
+      if (id) {
+        var updated = await TDStore.updateStudent(id, record);
+        var index = db().students.findIndex(function (s) { return s.id === id; });
+        if (index > -1) db().students[index] = updated;
+        closeModal();
+        render();
+        toast(name + "'s details updated.");
+      } else {
+        var created = await TDStore.addStudent(record);
+        db().students.push(created);
+        closeModal();
+        render();
+        toast(name + " added to your students.");
+      }
+    } catch (err) {
+      busy(form, "");
+      toast(errorText(err), "err");
     }
-    persist();
-    closeModal();
-    render();
   }
 
-  function savePayment(form) {
+  async function savePayment(form) {
     var studentId = form.getAttribute("data-id");
     var month = form.getAttribute("data-month") || ui.feeMonth;
     var student = T.getStudent(studentId);
@@ -163,25 +189,22 @@
     var note = String(data.get("note") || "").trim();
 
     if (amount <= 0) { toast("Enter the amount received.", "err"); return; }
-    if (date.slice(0, 7) !== month && date.slice(0, 7) > month) {
-      // A payment dated after the fee month still counts to that month.
-    }
 
-    db().payments.push({
-      id: T.uid("pay"),
-      studentId: studentId,
-      month: month,
-      amount: amount,
-      date: date,
-      method: method,
-      note: note
-    });
-    persist();
-    closeModal();
-    render();
-    var row = T.studentMonth(student, month);
-    toast("₹" + amount.toLocaleString("en-IN") + " recorded for " + student.name + " · " + T.monthLabel(month) +
-      (row.remaining > 0 ? " (₹" + row.remaining.toLocaleString("en-IN") + " still due)" : " (fully paid)"));
+    busy(form, "Saving…");
+    try {
+      var saved = await TDStore.addPayment({
+        studentId: studentId, month: month, amount: amount, date: date, method: method, note: note
+      });
+      db().payments.push(saved);
+      closeModal();
+      render();
+      var row = T.studentMonth(student, month);
+      toast("₹" + amount.toLocaleString("en-IN") + " recorded for " + student.name + " · " + T.monthLabel(month) +
+        (row.remaining > 0 ? " (₹" + row.remaining.toLocaleString("en-IN") + " still due)" : " (fully paid)"));
+    } catch (err) {
+      busy(form, "");
+      toast(errorText(err), "err");
+    }
   }
 
   function deleteStudent(id) {
@@ -262,18 +285,23 @@
 
   function restoreFromFile(file) {
     var reader = new FileReader();
-    reader.onload = function () {
+    reader.onload = async function () {
       try {
         var parsed = JSON.parse(String(reader.result));
-        var next = T.normalise(parsed);
-        if (!next.students.length) { toast("That file has no students in it.", "err"); return; }
-        T.setDB(next);
-        persist();
-        T.applyTheme(next.settings.theme);
+        var payload = T.normalise(parsed);
+        if (!payload.students.length) { toast("That file has no students in it.", "err"); return; }
+        toast("Restoring backup…", "info");
+        var fresh = await TDStore.importBackup({
+          students: payload.students,
+          payments: payload.payments,
+          settings: payload.settings
+        });
+        T.setDB(fresh);
+        T.applyTheme(fresh.settings.theme);
         render();
-        toast("Backup restored: " + next.students.length + " students, " + next.payments.length + " payments.");
+        toast("Backup restored: " + fresh.students.length + " students, " + fresh.payments.length + " payments.");
       } catch (err) {
-        toast("That file could not be read as a TuitionDesk backup.", "err");
+        toast(errorText(err), "err");
       }
     };
     reader.onerror = function () { toast("The file could not be opened.", "err"); };
@@ -282,7 +310,7 @@
 
   /* ---------------- events ---------------- */
 
-  document.addEventListener("click", function (event) {
+  document.addEventListener("click", async function (event) {
     var navEl = event.target.closest("[data-nav]");
     if (navEl) {
       event.preventDefault();
@@ -371,39 +399,93 @@
       case "confirm-delete-student": {
         var sid = id;
         var student2 = T.getStudent(sid);
+        try {
+          await TDStore.deleteStudent(sid);
+        } catch (err) {
+          closeModal();
+          toast(errorText(err), "err");
+          break;
+        }
         db().students = db().students.filter(function (s) { return s.id !== sid; });
         db().payments = db().payments.filter(function (p) { return p.studentId !== sid; });
         if (ui.drawerStudentId === sid) ui.drawerStudentId = null;
-        persist(); closeModal(); render();
+        closeModal(); render();
         toast((student2 ? student2.name : "Student") + " removed.");
         break;
       }
 
       case "confirm-delete-payment": {
+        try {
+          await TDStore.deletePayment(id);
+        } catch (err) {
+          closeModal();
+          toast(errorText(err), "err");
+          break;
+        }
         db().payments = db().payments.filter(function (p) { return p.id !== id; });
-        persist(); closeModal(); render();
+        closeModal(); render();
         toast("Payment deleted.");
         break;
       }
 
-      case "reset-demo":
+      case "load-demo":
         openModal({
-          type: "confirm", kind: "reset-demo", danger: true,
-          title: "Reset to demo data?",
-          sub: "Your current students and payments will be replaced",
-          message: "This replaces everything in this browser with the original demo: 22 students and six months of fee records. Download a backup first if you have real data you want to keep.",
-          confirmLabel: "Reset demo data"
+          type: "confirm", kind: "load-demo",
+          title: "Load demo data?",
+          sub: "22 fictional students and six months of fee records",
+          message: "This fills your account with sample students so you can try the app. Real students you add yourself are never touched. You can delete the sample ones whenever you like.",
+          confirmLabel: "Load demo data"
         });
         break;
 
-      case "confirm-reset-demo":
-        T.setDB(T.resetDB());
-        T.applyTheme(db().settings.theme);
+      case "confirm-load-demo": {
         closeModal();
-        ui.feeMonth = T.currentMonthKey();
-        render();
-        toast("Demo data restored.");
+        toast("Loading demo data…", "info");
+        try {
+          var demo = await TDStore.loadDemo();
+          T.setDB(demo);
+          T.applyTheme(demo.settings.theme);
+          ui.feeMonth = T.currentMonthKey();
+          render();
+          toast("Demo data loaded: " + demo.students.length + " students, " + demo.payments.length + " payments.");
+        } catch (err) {
+          toast(errorText(err), "err");
+        }
         break;
+      }
+
+      case "sign-out": {
+        openModal({
+          type: "confirm", kind: "sign-out",
+          title: "Sign out?",
+          sub: window.TDCloud ? TDCloud.email() : "",
+          message: "You can sign back in with your email and password. Nothing is deleted.",
+          confirmLabel: "Sign out"
+        });
+        break;
+      }
+
+      case "confirm-sign-out": {
+        closeModal();
+        try { await TDCloud.signOut(); } catch (err) { /* already signed out */ }
+        T.setDB(T.emptyDB());
+        TDAuth.render("signin");
+        break;
+      }
+
+      case "send-reset-email": {
+        var address = TDCloud.email();
+        if (!address) break;
+        try {
+          await TDCloud.sendReset(address);
+          toast("Reset link sent to " + address + ".", "ok");
+        } catch (err) {
+          toast(errorText(err), "err");
+        }
+        break;
+      }
+
+      case "reload": start(); break;
 
       case "export-students": exportStudents(); break;
       case "export-payments": exportPayments(); break;
@@ -415,7 +497,8 @@
       }
       case "reset-template": {
         db().settings.reminderTemplate = D.DEFAULT_TEMPLATE;
-        persist(); render();
+        TDStore.saveSettings(db().settings).catch(function (err) { toast(errorText(err), "err"); });
+        render();
         toast("Reminder message reset to the default.");
         break;
       }
@@ -460,7 +543,7 @@
     }
   });
 
-  document.addEventListener("submit", function (event) {
+  document.addEventListener("submit", async function (event) {
     var form = event.target;
     if (!form || !form.id) return;
     if (form.id === "student-form") { event.preventDefault(); saveStudent(form); return; }
@@ -468,14 +551,24 @@
     if (form.id === "settings-form") {
       event.preventDefault();
       var data = new FormData(form);
-      db().settings.teacherName = String(data.get("teacherName") || "").trim();
-      db().settings.centreName = String(data.get("centreName") || "").trim();
-      db().settings.upiId = String(data.get("upiId") || "").trim();
-      db().settings.reminderNote = String(data.get("reminderNote") || "").trim();
-      db().settings.reminderTemplate = String(data.get("reminderTemplate") || "").trim() || D.DEFAULT_TEMPLATE;
-      persist();
-      render();
-      toast("Details saved. Receipts and reminders will use them.");
+      var next = {
+        teacherName: String(data.get("teacherName") || "").trim(),
+        centreName: String(data.get("centreName") || "").trim(),
+        upiId: String(data.get("upiId") || "").trim(),
+        reminderNote: String(data.get("reminderNote") || "").trim(),
+        reminderTemplate: String(data.get("reminderTemplate") || "").trim() || D.DEFAULT_TEMPLATE,
+        theme: db().settings.theme
+      };
+      busy(form, "Saving…");
+      try {
+        var saved = await TDStore.saveSettings(next);
+        db().settings = Object.assign({}, db().settings, saved);
+        render();
+        toast("Details saved. Receipts and reminders will use them.");
+      } catch (err) {
+        busy(form, "");
+        toast(errorText(err), "err");
+      }
     }
   });
 
@@ -503,16 +596,48 @@
 
   /* ---------------- boot ---------------- */
 
-  T.setDB(T.load());
-  T.applyTheme(db().settings.theme);
-  ui.route = routeFromHash();
-  ui.feeMonth = T.currentMonthKey();
-  render();
+  async function start() {
+    appEl.innerHTML = '<div class="boot"><div class="boot-mark" aria-hidden="true"></div><p>Loading TuitionDesk…</p></div>';
+    try {
+      var data = await TDStore.load();
+      T.setDB(data);
+      T.applyTheme(data.settings.theme || TDCloud.localTheme() || "light");
+      ui.route = routeFromHash();
+      ui.feeMonth = T.currentMonthKey();
+      render();
+    } catch (err) {
+      if (err && err.status === 401) { TDAuth.render("signin"); return; }
+      appEl.innerHTML = '<div class="boot boot-err"><p><strong>Could not load your data.</strong></p>' +
+        '<p class="small muted">' + T.esc(errorText(err)) + '</p>' +
+        '<button class="btn btn-primary" type="button" data-action="reload">Try again</button></div>';
+    }
+  }
+
+  function configMissing() {
+    appEl.innerHTML = '<div class="boot boot-err"><p><strong>TuitionDesk is not connected yet.</strong></p>' +
+      '<p class="small muted">Add your Supabase project URL and anon key to config.js, then reload this page.</p></div>';
+  }
+
+  function bootApp() {
+    if (!window.TDCloud || !TDCloud.configured()) { configMissing(); return; }
+    var redirect = TDCloud.absorbRedirect();
+    if (redirect && redirect.type === "recovery") { TDAuth.startWithRecovery(); return; }
+    if (redirect && redirect.error) {
+      TDAuth.startWithError(decodeURIComponent(String(redirect.error).replace(/\+/g, " ")));
+      return;
+    }
+    TDCloud.restoreSession().then(function (signedIn) {
+      if (signedIn) start(); else TDAuth.render("signin");
+    });
+  }
 
   window.TuitionDesk = {
+    start: start,
     render: render,
     navigate: navigate,
     toast: toast,
     state: function () { return { db: db(), ui: ui }; }
   };
+
+  bootApp();
 })();

@@ -10,6 +10,8 @@
 
   function settings() { return T.getDB().settings; }
 
+  function accountEmail() { return window.TDCloud ? TDCloud.email() : ""; }
+
   function fillTemplate(tpl, vars) {
     return String(tpl).replace(/\{(\w+)\}/g, function (match, key) {
       return vars[key] != null ? vars[key] : "";
@@ -106,7 +108,18 @@
 
       '<div class="stack">' +
         '<article class="card">' +
-          '<div class="card-head"><div><div class="card-title">Appearance</div><div class="card-sub">Saved for this browser</div></div></div>' +
+          '<div class="card-head"><div><div class="card-title">Account</div><div class="card-sub">' + esc(accountEmail() || "Signed in") + "</div></div></div>" +
+          '<div class="card-pad stack">' +
+            '<p class="small muted">Only this account can see your students and payments. Sign in on another phone or laptop with the same email and everything is there.</p>' +
+            '<div class="row">' +
+              '<button class="btn" type="button" data-action="send-reset-email">Email me a password reset</button>' +
+              '<button class="btn" type="button" data-action="sign-out">Sign out</button>' +
+            "</div>" +
+          "</div>" +
+        "</article>" +
+
+        '<article class="card">' +
+          '<div class="card-head"><div><div class="card-title">Appearance</div><div class="card-sub">Saved to your account</div></div></div>' +
           '<div class="card-pad row">' +
             '<button class="btn' + (s.theme !== "dark" ? " btn-primary" : "") + '" type="button" data-action="theme-light">' + icons.sun + "Light</button>" +
             '<button class="btn' + (s.theme === "dark" ? " btn-primary" : "") + '" type="button" data-action="theme-dark">' + icons.moon + "Dark</button>" +
@@ -129,8 +142,8 @@
             '<p class="small muted">Backups are a single JSON file. Keep one before you switch laptops or browsers.</p>' +
             '<div class="divider"></div>' +
             '<div class="row">' +
-              '<button class="btn btn-danger" type="button" data-action="reset-demo">' + icons.refresh + "Reset demo data</button>" +
-              '<span class="small muted">Brings back the original 22 students and 6 months of records.</span>' +
+              '<button class="btn" type="button" data-action="load-demo"' + (students ? " disabled" : "") + ">" + icons.refresh + "Load demo data</button>" +
+              '<span class="small muted">' + (students ? "Available when the account has no students." : "Fills this account with 22 sample students and six months of fees.") + "</span>" +
             "</div>" +
           "</div>" +
         "</article>" +

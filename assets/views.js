@@ -5,6 +5,8 @@
   var T = window.TD;
   var esc = T.esc, icons = T.icons;
 
+  function accountEmail() { return window.TDCloud ? TDCloud.email() : ""; }
+
   var NAV = [
     { key: "dashboard", label: "Dashboard", icon: "dashboard" },
     { key: "students", label: "Students", icon: "students" },
@@ -44,7 +46,8 @@
         '<div class="nav-label">Menu</div>' + nav +
       "</nav>" +
       '<div class="sidebar-foot">' +
-        '<div class="side-note"><strong>Demo data.</strong> Saved in this browser only. Reset anytime from Settings.</div>' +
+        '<div class="side-note"><strong>' + esc(accountEmail() || "Signed in") + '</strong><br/>Only this account can see your students and fees.</div>' +
+        '<button class="btn btn-sm btn-ghost side-signout" type="button" data-action="sign-out">Sign out</button>' +
       "</div>" +
     "</aside>";
   }
@@ -144,7 +147,28 @@
     "</article>";
   }
 
+  function emptyDashboard(state) {
+    return '<section class="card welcome">' +
+      '<div class="welcome-body">' +
+        '<div class="welcome-mark">' + icons.users + "</div>" +
+        "<h2>Your register is empty</h2>" +
+        "<p>Add your first student and this page fills up: this month's fees, what is collected, what is pending, and six months of collection history.</p>" +
+        '<div class="row">' +
+          '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add your first student</button>" +
+          '<button class="btn" type="button" data-action="load-demo">' + icons.refresh + "Try it with demo data</button>" +
+        "</div>" +
+        '<p class="small muted">Demo data is 22 fictional students with six months of fee records. Delete it whenever you like.</p>' +
+      "</div>" +
+      '<div class="welcome-side">' +
+        '<div class="welcome-point">' + icons.check + "<div><strong>Private by default</strong><p>Only your account can see your students, fees and receipts.</p></div></div>" +
+        '<div class="welcome-point">' + icons.eye + "<div><strong>Same data on every device</strong><p>Phone, laptop or the centre computer: sign in and it is all there.</p></div></div>" +
+        '<div class="welcome-point">' + icons.whatsapp + "<div><strong>Reminders in one tap</strong><p>WhatsApp messages are written for you, and you press send.</p></div></div>" +
+      "</div>" +
+    "</section>";
+  }
+
   function viewDashboard(state) {
+    if (!state.db.students.length) return emptyDashboard(state);
     var month = state.ui.feeMonth;
     var totals = T.monthTotals(month);
     var prev = T.monthTotals(T.shiftMonth(month, -1));

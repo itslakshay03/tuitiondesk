@@ -2,7 +2,6 @@
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "tuitiondesk.v1";
 
   var MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -89,25 +88,33 @@
 
   /* ---------------- storage ---------------- */
 
-  function seedDB() {
-    var seed = window.TuitionDeskSeed;
+  function emptyDB() {
     return {
-      version: 1,
-      settings: Object.assign({}, seed.settings),
-      students: JSON.parse(JSON.stringify(seed.students)),
-      payments: JSON.parse(JSON.stringify(seed.payments))
+      version: 2,
+      settings: {
+        teacherName: "",
+        centreName: "",
+        upiId: "",
+        reminderNote: "",
+        reminderTemplate: "",
+        theme: (window.TDCloud && window.TDCloud.localTheme()) || "light"
+      },
+      students: [],
+      payments: []
     };
   }
 
+  // Used when restoring a JSON backup downloaded from an older version.
   function normalise(raw) {
     var db = raw && typeof raw === "object" ? raw : {};
     var out = {
-      version: 1,
+      version: 2,
       settings: Object.assign({
-        teacherName: "Demo Teacher",
-        centreName: "Bright Path Tuition Centre",
+        teacherName: "",
+        centreName: "",
         upiId: "",
         reminderNote: "",
+        reminderTemplate: "",
         theme: "light"
       }, db.settings || {}),
       students: Array.isArray(db.students) ? db.students : [],
@@ -141,46 +148,6 @@
       };
     });
     return out;
-  }
-
-  var memoryFallback = null;
-
-  function load() {
-    try {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        var seeded = seedDB();
-        save(seeded);
-        return seeded;
-      }
-      var parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.students) || !parsed.students.length) {
-        var reseeded = seedDB();
-        save(reseeded);
-        return reseeded;
-      }
-      return normalise(parsed);
-    } catch (err) {
-      // localStorage can be blocked (private mode / file:// in some browsers).
-      if (!memoryFallback) memoryFallback = seedDB();
-      return memoryFallback;
-    }
-  }
-
-  function save(db) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-      return true;
-    } catch (err) {
-      memoryFallback = db;
-      return false;
-    }
-  }
-
-  function resetDB() {
-    var fresh = seedDB();
-    save(fresh);
-    return fresh;
   }
 
   /* ---------------- state ---------------- */
@@ -401,7 +368,6 @@
   /* ---------------- expose ---------------- */
 
   window.TD = {
-    STORAGE_KEY: STORAGE_KEY,
     MONTH_NAMES: MONTH_NAMES,
     icons: icons,
     monthKeyOf: monthKeyOf,
@@ -419,10 +385,7 @@
     digitsOnly: digitsOnly,
     waNumber: waNumber,
     normalise: normalise,
-    load: load,
-    save: save,
-    resetDB: resetDB,
-    seedDB: seedDB,
+    emptyDB: emptyDB,
     applyTheme: applyTheme,
     downloadFile: downloadFile,
     toCSV: toCSV,
