@@ -6,6 +6,20 @@
 <title>TuitionDesk — Fee Management for Tuition Teachers</title>
 <meta name="description" content="TuitionDesk is a simple fee management dashboard for private tuition teachers and small coaching centres. Track students, monthly fees, receipts, reminders and reports." />
 <meta name="theme-color" content="#4f46e5" />
+<script>
+  // The theme is a device preference, not an account one, so it is applied here,
+  // before the first paint: someone who picked dark never sees a white flash,
+  // signed in or not, and the sign-in screen is already dark.
+  (function () {
+    var theme = "light";
+    try {
+      if (window.localStorage.getItem("tuitiondesk.theme.v1") === "dark") theme = "dark";
+    } catch (err) { /* private mode: the app applies it once it loads */ }
+    document.documentElement.setAttribute("data-theme", theme);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#080b14" : "#4f46e5");
+  })();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M18 20h28M18 32h20M18 44h24' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="assets/styles.css" />
 </head>
