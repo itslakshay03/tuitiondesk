@@ -232,6 +232,24 @@
       "</div></div>";
   }
 
+  // The classes and batches the form offers. A student saved with something else
+  // (typed before these were dropdowns) keeps their own value as an option, so
+  // opening and saving an old record never blanks or rewrites it.
+  var CLASS_OPTIONS = ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"];
+  var BATCH_OPTIONS = ["Batch A", "Batch B", "Batch C"];
+
+  function optionList(id, name, current, options, placeholder, required) {
+    var value = String(current == null ? "" : current);
+    var keepsOwn = value && options.indexOf(value) === -1;
+    var html = '<select class="select" id="' + id + '" name="' + name + '"' + (required ? " required" : "") + ">";
+    if (placeholder) html += '<option value=""' + (value ? "" : " selected") + ">" + esc(placeholder) + "</option>";
+    if (keepsOwn) html += '<option value="' + esc(value) + '" selected>' + esc(value) + "</option>";
+    options.forEach(function (opt) {
+      html += '<option value="' + esc(opt) + '"' + (opt === value ? " selected" : "") + ">" + esc(opt) + "</option>";
+    });
+    return html + "</select>";
+  }
+
   function modalStudent(state, studentId) {
     var s = studentId ? T.getStudent(studentId) : null;
     var d = s || { name: "", className: "", batch: "", parentName: "", phone: "", joinDate: T.todayISO(), monthlyFee: "" };
@@ -239,14 +257,14 @@
       '<div class="modal-body">' +
         '<div class="form-grid">' +
           '<div class="field full"><label for="f-name">Student name *</label><input class="input" id="f-name" name="name" required value="' + esc(d.name) + '" placeholder="e.g. Aarav Sharma" /></div>' +
-          '<div class="field"><label for="f-class">Class *</label><input class="input" id="f-class" name="className" required list="class-list" value="' + esc(d.className) + '" placeholder="Class 10" />' +
-            '<datalist id="class-list">' + T.classList().map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join("") + "</datalist></div>" +
-          '<div class="field"><label for="f-batch">Batch</label><input class="input" id="f-batch" name="batch" list="batch-list" value="' + esc(d.batch) + '" placeholder="Batch A" />' +
-            '<datalist id="batch-list">' + T.batchList().map(function (b) { return '<option value="' + esc(b) + '"></option>'; }).join("") + "</datalist></div>" +
+          '<div class="field"><label for="f-class">Class *</label>' +
+            optionList("f-class", "className", d.className, CLASS_OPTIONS, "Select class", true) + "</div>" +
+          '<div class="field"><label for="f-batch">Batch</label>' +
+            optionList("f-batch", "batch", d.batch, BATCH_OPTIONS, "No batch", false) + "</div>" +
           '<div class="field"><label for="f-parent">Parent name</label><input class="input" id="f-parent" name="parentName" value="' + esc(d.parentName) + '" placeholder="Parent / guardian" /></div>' +
-          '<div class="field"><label for="f-phone">Phone (WhatsApp)</label><input class="input" id="f-phone" name="phone" inputmode="tel" value="' + esc(d.phone) + '" placeholder="10-digit mobile" /></div>' +
+          '<div class="field"><label for="f-phone">Phone (WhatsApp)</label><input class="input" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" value="' + esc(d.phone) + '" placeholder="10-digit mobile" /></div>' +
           '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(d.joinDate) + '" /></div>' +
-          '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="number" min="0" step="50" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
+          '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="text" inputmode="numeric" autocomplete="off" maxlength="7" pattern="[0-9]*" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
         "</div>" +
         '<p class="small muted">Phone is used only for the WhatsApp reminder link. Nothing is sent automatically.</p>' +
       "</div>" +
