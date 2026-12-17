@@ -704,6 +704,33 @@
         break;
       }
 
+      // Bulk reminders: the link is D.remindControl, so the browser makes the
+      // WhatsApp handoff itself. All we do here is remember that this parent has
+      // been opened, so the page comes back showing the next one.
+      case "bulk-send": {
+        var bulkStudent = T.getStudent(id);
+        if (!bulkStudent) break;
+        D.markBulkSent(ui.feeMonth, id, true);
+        toast("Opened WhatsApp for " + bulkStudent.name + ". Send the message, then come back for the next one.");
+        // After the tap has been handled, so the link is never torn out from
+        // under the browser while it is following it.
+        window.setTimeout(render, 0);
+        break;
+      }
+
+      case "bulk-toggle": {
+        D.markBulkSent(ui.feeMonth, id, el.getAttribute("data-sent") !== "1");
+        render();
+        break;
+      }
+
+      case "bulk-reset": {
+        D.clearBulk(ui.feeMonth);
+        render();
+        toast("Reminder list cleared. Nothing was sent from here.", "info");
+        break;
+      }
+
       case "delete-payment": deletePayment(id); break;
 
       case "fill-full": case "fill-half": {

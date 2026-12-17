@@ -72,7 +72,7 @@
   function remindControl(student, amount, month, earlier, opts) {
     var o = opts || {};
     var cls = "btn btn-wa" + (o.small ? " btn-sm" : "");
-    var attrs = (o.title ? ' title="' + esc(o.title) + '"' : "") + (o.ariaLabel ? ' aria-label="' + esc(o.ariaLabel) + '"' : "");
+    var attrs = (o.action ? ' data-action="' + esc(o.action) + '" data-id="' + esc(o.id || student.id) + '"' : "") + (o.title ? ' title="' + esc(o.title) + '"' : "") + (o.ariaLabel ? ' aria-label="' + esc(o.ariaLabel) + '"' : "");
     var inner = icons.whatsapp + (o.label ? " " + o.label : "");
     if (!hasWhatsAppNumber(student)) {
       return '<button class="' + cls + '" type="button" data-action="remind-student" data-id="' + esc(student.id) + '"' + attrs + ">" + inner + "</button>";
@@ -83,10 +83,157 @@
     return '<a class="' + cls + '" href="' + esc(whatsappLink(student, amount, month, earlier)) + '" target="_blank" rel="noopener noreferrer"' + attrs + ">" + inner + "</a>";
   }
 
+  /* ---------------- bulk reminder queue ----------------
+   * A WhatsApp link opens one chat at a time, so reminding everyone cannot be a
+   * single send. It is a queue instead: the first tap opens the first parent's
+   * chat, the page remembers which parents have already been opened for the
+   * month, and the next tap opens the next one. The queue lives in localStorage
+   * so leaving the page, reloading, or coming back later keeps his place.
+   *
+   * Every link in the queue is D.remindControl, the same control as the rest of
+   * the app, so a phone hands WhatsApp off from this page without adding a
+   * history entry and Back keeps working.
+   */
+
+  var BULK_KEY = "tuitiondesk.bulk.v1";
+
+  function readBulk() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(BULK_KEY) || "null");
+      if (raw && typeof raw === "object" && typeof raw.month === "string" && raw.done && typeof raw.done === "object") {
+        return { month: raw.month, done: raw.done };
+      }
+    } catch (err) { /* unreadable: start a fresh queue */ }
+    return null;
+  }
+
+  function writeBulk(state) {
+    try {
+      if (!state) window.localStorage.removeItem(BULK_KEY);
+      else window.localStorage.setItem(BULK_KEY, JSON.stringify({ month: state.month, done: state.done }));
+    } catch (err) { /* private mode: the queue still works for this visit */ }
+  }
+
+  // Everything one reminder needs: the amount due and the message parts.
+  function dueInfo(row, month, overdueMap) {
+    var student = row.student;
+    var extra = overdueMap[student.id] ? overdueMap[student.id].amount : 0;
+    return {
+      row: row, student: student, status: row.status, extra: extra,
+      total: row.remaining + extra
+    };
+  }
+
+  // The queue for a month, rebuilt from the live records every time the page is
+  // drawn: a payment recorded in the meantime drops that student out by itself.
+  function bulkQueue(month) {
+    var overdueMap = {};
+    T.overdueByStudent(month).forEach(function (o) { overdueMap[o.student.id] = o; });
+    var rows = T.monthRows(month).filter(function (r) { return r.remaining > 0; });
+    var state = readBulk();
+    var doneMap = state && state.month === month ? state.done : {};
+    var items = rows.map(function (r) { return dueInfo(r, month, overdueMap); });
+    var withPhone = items.filter(function (i) { return hasWhatsAppNumber(i.student); });
+    return {
+      month: month,
+      started: !!(state && state.month === month),
+      items: items,
+      withPhone: withPhone,
+      sent: withPhone.filter(function (i) { return !!doneMap[i.student.id]; }),
+      left: withPhone.filter(function (i) { return !doneMap[i.student.id]; }),
+      noPhone: items.filter(function (i) { return !hasWhatsAppNumber(i.student); }),
+      unpaid: items.filter(function (i) { return i.status === "unpaid"; }).length,
+      partial: items.filter(function (i) { return i.status === "partial"; }).length
+    };
+  }
+
+  function markBulkSent(month, studentId, sent) {
+    var state = readBulk();
+    if (!state || state.month !== month) state = { month: month, done: {} };
+    if (sent) state.done[studentId] = T.todayISO();
+    else delete state.done[studentId];
+    writeBulk(state);
+  }
+
+  function clearBulk(month) {
+    var state = readBulk();
+    if (state && state.month === month) writeBulk(null);
+  }
+
+  // The card at the top of the Reminders page: the "send all" button before the
+  // queue starts, the progress and the next parent after it has.
+  function bulkMarkup(bulk, month) {
+    if (!bulk.items.length) return "";
+
+    var breakdown = bulk.unpaid + " unpaid" + (bulk.partial ? " · " + bulk.partial + " partial" : "");
+    var noPhone = bulk.noPhone.length
+      ? '<div class="bulk-note">' + icons.alert + "<span>" + bulk.noPhone.length +
+        (bulk.noPhone.length === 1 ? " student has" : " students have") +
+        " no 10-digit phone number and " + (bulk.noPhone.length === 1 ? "is" : "are") + " left out: " +
+        bulk.noPhone.map(function (i) { return esc(i.student.name); }).join(", ") + "</span></div>"
+      : "";
+
+    if (!bulk.started) {
+      var first = bulk.withPhone[0];
+      return '<article class="card card-pad bulk-card">' +
+        '<div class="bulk-head">' +
+          '<div class="grow"><div class="card-title">Remind everyone at once</div>' +
+            '<div class="card-sub">' + esc(T.monthLabel(month)) + " · " + breakdown + "</div></div>" +
+          (first ? remindControl(first.student, first.total, month, first.extra, {
+            label: "Send all " + bulk.withPhone.length,
+            action: "bulk-send", id: first.student.id
+          }) : "") +
+        "</div>" +
+        (first ? '<p class="bulk-hint">WhatsApp opens one chat at a time, so this walks through all ' + bulk.withPhone.length +
+          ": send the message, come back, and the next parent is ready. You can stop and pick it up later.</p>" : "") +
+        noPhone +
+      "</article>";
+    }
+
+    var total = bulk.withPhone.length;
+    var sentCount = bulk.sent.length;
+    var pct = total ? Math.round((sentCount / total) * 100) : 0;
+    var next = bulk.left[0];
+    var action = next
+      ? remindControl(next.student, next.total, month, next.extra, {
+          label: "Send to " + esc(next.student.name),
+          action: "bulk-send", id: next.student.id
+        }) +
+        '<button class="btn" type="button" data-action="copy-reminder" data-id="' + esc(next.student.id) + '" data-month="' + esc(month) + '">' + icons.copy + "Copy message</button>"
+      : '<span class="bulk-done">' + icons.check + "All " + total + " sent for " + esc(T.monthLabel(month)) + "</span>";
+
+    var rows = bulk.withPhone.map(function (i) {
+      var done = bulk.sent.indexOf(i) !== -1;
+      var label = done ? "Mark " + i.student.name + " as not sent" : "Mark " + i.student.name + " as sent";
+      return '<li class="bulk-item' + (done ? " done" : "") + '">' +
+        '<button class="bulk-tick" type="button" data-action="bulk-toggle" data-id="' + esc(i.student.id) + '" data-sent="' + (done ? "1" : "0") + '" aria-pressed="' + (done ? "true" : "false") + '" aria-label="' + esc(label) + '">' + (done ? icons.check : "") + "</button>" +
+        '<div class="bulk-who"><div class="bulk-name">' + esc(i.student.name) + '</div><div class="bulk-sub">' +
+          esc(i.student.className) + (i.extra > 0 ? " · includes earlier dues" : "") + "</div></div>" +
+        '<div class="bulk-amt">' + T.money(i.total) + '<div class="bulk-sub">' + (i.status === "partial" ? "partial" : "unpaid") + "</div></div>" +
+        (done ? "" : remindControl(i.student, i.total, month, i.extra, { small: true, label: "Send", action: "bulk-send", id: i.student.id })) +
+      "</li>";
+    }).join("");
+
+    return '<article class="card bulk-card">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title">Reminders in progress</div>' +
+        '<div class="card-sub">' + sentCount + " of " + total + " sent · " + bulk.left.length + " left · " + esc(T.monthLabel(month)) + "</div></div>" +
+        '<div class="card-tools"><button class="btn btn-sm btn-ghost" type="button" data-action="bulk-reset">Clear</button></div>' +
+      "</div>" +
+      '<div class="card-pad stack">' +
+        '<div class="bulk-progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + sentCount + '"><span style="width:' + pct + '%"></span></div>' +
+        '<div class="row">' + action + "</div>" +
+        noPhone +
+        '<ul class="bulk-list">' + rows + "</ul>" +
+      "</div>" +
+    "</article>";
+  }
+
   /* ---------------- reminders page ---------------- */
 
   function viewReminders(state) {
     var month = state.ui.feeMonth;
+    var bulk = bulkQueue(month);
     var rows = T.monthRows(month).filter(function (r) { return r.remaining > 0; });
     var overdue = T.overdueByStudent(month);
     var overdueMap = {};
@@ -116,6 +263,7 @@
     return '<div class="banner info">' + icons.info +
         '<div class="grow">Reminders open WhatsApp with the message already written. You choose the contact and press send — TuitionDesk never messages anyone by itself.</div>' +
       "</div>" +
+      bulkMarkup(bulk, month) +
       '<div class="section-head"><h2>Pending for ' + esc(T.monthLabel(month)) + "</h2><span class=\"muted\">" + rows.length + " student" + (rows.length === 1 ? "" : "s") + "</span></div>" +
       '<div style="display:grid;gap:12px">' + list + "</div>";
   }
@@ -469,6 +617,9 @@
     whatsappLink: whatsappLink,
     whatsappAppLink: whatsappAppLink,
     remindControl: remindControl,
+    bulkQueue: bulkQueue,
+    markBulkSent: markBulkSent,
+    clearBulk: clearBulk,
     viewReminders: viewReminders,
     viewSettings: viewSettings,
     drawer: drawer,
