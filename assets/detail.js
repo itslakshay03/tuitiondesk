@@ -255,6 +255,7 @@
         '<div class="row">' +
           remindControl(s, totalDue, month, extra, { label: "Send on WhatsApp" }) +
           '<button class="btn" type="button" data-action="copy-reminder" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.copy + "Copy message</button>" +
+          '<button class="btn" type="button" data-action="share-qr" data-id="' + esc(s.id) + '" title="Share your UPI QR code picture">' + icons.qr + "Send QR</button>" +
           '<button class="btn btn-ghost" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
         "</div>" +
       "</article>";
@@ -269,6 +270,29 @@
   }
 
   /* ---------------- settings page ---------------- */
+
+  // The teacher's own UPI QR, kept with the account so it is there on any phone.
+  // It is only ever a picture to share; the app never reads a QR and never
+  // touches money.
+  function qrCard(s) {
+    var qr = s.qrCode || "";
+    var preview = qr
+      ? '<div class="qr-preview"><img src="' + esc(qr) + '" alt="Your UPI QR code" /></div>'
+      : '<div class="qr-preview is-empty">' + icons.qr + "<span>No QR code yet</span></div>";
+    return '<article class="card">' +
+      '<div class="card-head"><div><div class="card-title">UPI QR code</div><div class="card-sub">Sent to parents from Reminders</div></div></div>' +
+      '<div class="card-pad stack">' +
+        preview +
+        '<div class="row">' +
+          '<button class="btn' + (qr ? "" : " btn-primary") + '" type="button" data-action="qr-upload">' +
+            icons.upload + (qr ? "Replace QR code" : "Upload your QR code") + "</button>" +
+          (qr ? '<button class="btn btn-ghost" type="button" data-action="qr-remove">' + icons.trash + "Remove</button>" : "") +
+          '<input type="file" id="qr-input" accept="image/png,image/jpeg,image/webp,image/*" class="hide" />' +
+        "</div>" +
+        '<p class="small muted">A screenshot or photo of your UPI QR (Google Pay, PhonePe, Paytm) works. It is saved with your account, so it is there on any phone you sign in on. WhatsApp cannot take a picture through a text link, so Reminders has a Send QR button that opens your share sheet with this image.</p>' +
+      "</div>" +
+    "</article>";
+  }
 
   function viewSettings(state) {
     var s = state.db.settings;
@@ -297,6 +321,7 @@
       "</article>" +
 
       '<div class="stack">' +
+        qrCard(s) +
         '<article class="card">' +
           '<div class="card-head"><div><div class="card-title">Account</div><div class="card-sub">' + esc(accountEmail() || "Signed in") + "</div></div></div>" +
           '<div class="card-pad stack">' +
@@ -379,6 +404,28 @@
     var overdue = T.overdueByStudent(month).find(function (o) { return o.student.id === s.id; });
     var dueNow = current.remaining + (overdue ? overdue.amount : 0);
 
+    // One tap: the amount still due for this month, recorded today by UPI. A
+    // smaller or larger amount, cash, or a back-dated entry goes through the
+    // full Record payment form behind "Other amount".
+    var collect = current.remaining > 0
+      ? '<div class="collect">' +
+          '<div class="collect-top">' +
+            '<div><div class="collect-label">' + esc(T.monthLabel(month)) + " · remaining</div>" +
+              '<div class="collect-amount">' + T.money(current.remaining) + "</div></div>" +
+            (overdue ? '<div class="collect-extra">+ ' + T.money(overdue.amount) + " from earlier months</div>" : "") +
+          "</div>" +
+          '<div class="row">' +
+            '<button class="btn btn-primary btn-confirm" type="button" data-action="quick-pay" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' +
+              icons.check + "<span>Confirm " + T.money(current.remaining) + " received</span></button>" +
+            '<button class="btn" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">Other amount</button>' +
+          "</div>" +
+          '<p class="small muted">One tap records ' + T.money(current.remaining) + " for " + esc(T.monthLabel(month)) + " today, by UPI.</p>" +
+        "</div>"
+      : '<div class="collect is-paid">' +
+          '<div class="collect-top"><div><div class="collect-label">' + esc(T.monthLabel(month)) + "</div>" +
+            '<div class="collect-amount paid">' + icons.check + " Paid in full</div></div></div>" +
+        "</div>";
+
     return '<div class="drawer-backdrop" data-action="close-drawer"></div>' +
       '<aside class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + '">' +
         '<div class="drawer-head">' +
@@ -395,13 +442,14 @@
             "<div><dt>Monthly fee</dt><dd>" + T.money(s.monthlyFee) + "</dd></div>" +
             "<div><dt>Total paid</dt><dd>" + T.money(total) + "</dd></div>" +
             "<div><dt>" + esc(T.monthLabel(month)) + " status</dt><dd>" + P.statusBadge(current.status) + "</dd></div>" +
-            "<div><dt>Remaining this month</dt><dd>" + T.money(current.remaining) + "</dd></div>" +
           "</dl></div>" +
+          collect +
           '<div class="row">' +
-            '<button class="btn btn-primary" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
             (s.archived
               ? '<button class="btn" type="button" data-action="restore-student" data-id="' + esc(s.id) + '">' + icons.refresh + "Restore</button>"
-              : (current.remaining > 0 ? remindControl(s, dueNow, month, overdue ? overdue.amount : 0, { label: "Remind" }) : "") +
+              : (current.remaining > 0
+                  ? remindControl(s, dueNow, month, overdue ? overdue.amount : 0, { label: "Remind" })
+                  : '<button class="btn" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>") +
                 '<button class="btn" type="button" data-action="archive-student" data-id="' + esc(s.id) + '">' + icons.archive + "Archive</button>") +
             '<button class="btn" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "Edit</button>" +
           "</div>" +
@@ -543,6 +591,35 @@
     return modalShell({ kind: "receipt", title: "Fee receipt", sub: s.name + " · " + T.monthLabel(month), body: body });
   }
 
+  function modalQrMissing() {
+    return modalShell({
+      kind: "qr-missing", title: "No QR code yet", sub: "Add it once, in Settings",
+      body: '<div class="modal-body"><p style="font-size:14px;line-height:1.6">Upload a picture of your UPI QR code in Settings and this button will share it with parents. Until then there is no image to send.</p></div>' +
+        '<div class="modal-foot">' +
+          '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
+          '<button class="btn btn-primary" type="button" data-action="open-settings">' + icons.settings + "Open Settings</button>" +
+        "</div>"
+    });
+  }
+
+  function modalQrPreview(state, studentId) {
+    var s = settings();
+    var student = studentId ? T.getStudent(studentId) : null;
+    var sub = student ? (student.parentName || student.name) + " · " + student.name : "Your UPI QR code";
+    return modalShell({
+      kind: "qr-preview", title: "Send QR code", sub: sub,
+      body: '<div class="modal-body stack">' +
+        '<div class="qr-preview big"><img src="' + esc(s.qrCode || "") + '" alt="Your UPI QR code" /></div>' +
+        '<p class="small muted">This browser cannot open a share sheet with an image. Download the picture and attach it in WhatsApp yourself: WhatsApp does not carry a picture with a text link.</p>' +
+        (s.upiId ? '<p class="small muted">UPI ID: <strong>' + esc(s.upiId) + "</strong></p>" : "") +
+      "</div>" +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">Close</button>' +
+        '<button class="btn btn-primary" type="button" data-action="download-qr">' + icons.download + "Download QR</button>" +
+      "</div>"
+    });
+  }
+
   function modalConfirm(opts) {
     var body = '<div class="modal-body"><p style="font-size:14px;line-height:1.6">' + esc(opts.message) + "</p></div>" +
       '<div class="modal-foot">' +
@@ -627,6 +704,9 @@
     modalPayment: modalPayment,
     modalReceipt: modalReceipt,
     modalConfirm: modalConfirm,
+    modalQrMissing: modalQrMissing,
+    modalQrPreview: modalQrPreview,
+    qrCard: qrCard,
     receiptMarkup: receiptMarkup,
     standaloneReceiptHTML: standaloneReceiptHTML,
     settings: settings,

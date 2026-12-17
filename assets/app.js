@@ -196,6 +196,8 @@
     else if (ui.modal.type === "receipt") html = D.modalReceipt({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth);
     else if (ui.modal.type === "confirm") html = D.modalConfirm(ui.modal);
     else if (ui.modal.type === "privacy") html = D.modalPrivacy();
+    else if (ui.modal.type === "qr-missing") html = D.modalQrMissing();
+    else if (ui.modal.type === "qr-preview") html = D.modalQrPreview({ db: db(), ui: ui }, ui.modal.id);
     modalRoot.innerHTML = html;
     syncPhoneState(modalRoot.querySelector("#student-form"));
     var focusEl = modalRoot.querySelector("input, select, textarea");
@@ -464,6 +466,159 @@
     }
   }
 
+  // One tap on what is still due: the full remaining amount, today, by UPI.
+  // Anything unusual (cash, a part payment, an earlier date, a note) stays in
+  // the Record payment form behind "Other amount".
+  async function quickPay(button) {
+    if (!button || button.getAttribute("data-busy")) return;
+    var studentId = button.getAttribute("data-id");
+    var month = button.getAttribute("data-month") || ui.feeMonth;
+    var student = T.getStudent(studentId);
+    if (!student) return;
+    var row = T.studentMonth(student, month);
+    if (row.remaining <= 0) { render(); return; }
+    var amount = row.remaining;
+    button.setAttribute("data-busy", "1");
+    button.disabled = true;
+    try {
+      var saved = await TDStore.addPayment({
+        studentId: studentId, month: month, amount: amount, date: T.todayISO(), method: "UPI", note: ""
+      });
+      db().payments.push(saved);
+      render();
+      if (ui.drawerStudentId === studentId) renderDrawer();
+      var after = T.studentMonth(student, month);
+      toast(T.money(amount) + " recorded for " + student.name + " · " + T.monthLabel(month) +
+        (after.remaining > 0 ? " (" + T.money(after.remaining) + " still due)" : " (fully paid)"));
+    } catch (err) {
+      button.removeAttribute("data-busy");
+      button.disabled = false;
+      toast(errorText(err), "err");
+    }
+  }
+
+  /* ---------------- QR code ---------------- */
+
+  // Big photos are shrunk in the browser before they are saved, so the account
+  // row stays small and the QR is still sharp enough to scan.
+  var QR_MAX_SIDE = 720;
+
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || "")) { reject(new Error("Choose an image file (PNG or JPG).")); return; }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("That file could not be read.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("That file is not a picture the browser can open.")); };
+        img.onload = function () {
+          var scale = Math.min(1, QR_MAX_SIDE / Math.max(img.width || 1, img.height || 1));
+          var w = Math.max(1, Math.round((img.width || 1) * scale));
+          var h = Math.max(1, Math.round((img.height || 1) * scale));
+          var canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          var out = canvas.toDataURL("image/png");
+          if (out.length > 700000) out = canvas.toDataURL("image/jpeg", 0.92);
+          resolve(out);
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function dataUrlParts(dataUrl) {
+    var match = /^data:([^;,]+)(;base64)?,([\s\S]*)$/.exec(String(dataUrl || ""));
+    if (!match) return null;
+    return { type: match[1] || "image/png", base64: !!match[2], data: match[3] || "" };
+  }
+
+  // The saved QR as a real File, which is what a share sheet takes.
+  function qrFile(dataUrl) {
+    var parts = dataUrlParts(dataUrl);
+    if (!parts) return null;
+    try {
+      var binary = parts.base64 ? atob(parts.data) : decodeURIComponent(parts.data);
+      var bytes = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      var ext = parts.type === "image/jpeg" ? "jpg" : "png";
+      return new File([bytes], "upi-qr." + ext, { type: parts.type });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function saveQr(dataUrl) {
+    var saved = await TDStore.saveSettings(Object.assign({}, db().settings, { qrCode: dataUrl || "" }));
+    db().settings = Object.assign({}, db().settings, saved);
+    render();
+  }
+
+  async function qrPicked(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    toast("Saving your QR code…", "info");
+    try {
+      await saveQr(await shrinkImage(file));
+      toast("QR code saved. Reminders can share it now.", "ok");
+    } catch (err) {
+      toast(errorText(err), "err");
+    } finally {
+      try { input.value = ""; } catch (err) { /* nothing to reset */ }
+    }
+  }
+
+  // The share sheet is the only honest route for a picture: WhatsApp takes text
+  // through a link but not an image. Where the browser cannot share files, the
+  // QR is shown with a download button instead of pretending it went.
+  async function shareQr(studentId) {
+    var qr = db().settings.qrCode;
+    if (!qr) { openModal({ type: "qr-missing" }); return; }
+    var file = qrFile(qr);
+    if (!file) { openModal({ type: "qr-preview", id: studentId }); return; }
+    var student = studentId ? T.getStudent(studentId) : null;
+    var s = db().settings;
+    var bits = [];
+    if (s.centreName || s.teacherName) bits.push("Tuition fees · " + (s.centreName || s.teacherName));
+    if (s.upiId) bits.push("UPI: " + s.upiId);
+    var payload = { files: [file], title: "UPI QR code" };
+    if (bits.length) payload.text = bits.join(" · ");
+    var shareable = false;
+    try {
+      shareable = !!(navigator.share && (!navigator.canShare || navigator.canShare(payload)));
+    } catch (err) { shareable = false; }
+    if (shareable) {
+      try {
+        await navigator.share(payload);
+        toast("QR shared. Pick WhatsApp, then " + (student ? (student.parentName || student.name) : "the parent") + ".", "ok");
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    openModal({ type: "qr-preview", id: studentId });
+  }
+
+  function downloadQr() {
+    var qr = db().settings.qrCode;
+    if (!qr) { closeModal(); openModal({ type: "qr-missing" }); return; }
+    var parts = dataUrlParts(qr);
+    var ext = parts && parts.type === "image/jpeg" ? "jpg" : "png";
+    var link = document.createElement("a");
+    link.href = qr;
+    link.download = "upi-qr." + ext;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(function () { link.remove(); }, 1200);
+    toast("QR code downloaded. Attach it in WhatsApp.");
+  }
+
   function deleteStudent(id) {
     var student = T.getStudent(id);
     if (!student) return;
@@ -675,6 +830,34 @@
       case "month-today": ui.feeMonth = T.currentMonthKey(); render(); break;
 
       case "record-payment": ui.modal = { type: "payment", id: id, month: ui.feeMonth }; renderModal(); break;
+      case "quick-pay": quickPay(el); break;
+
+      case "qr-upload": {
+        var qrInput = document.getElementById("qr-input");
+        if (qrInput) qrInput.click();
+        break;
+      }
+      case "qr-remove":
+        openModal({
+          type: "confirm", kind: "qr-remove", danger: true,
+          title: "Remove your QR code?",
+          sub: "Reminders will stop having a picture to send",
+          message: "The saved picture is deleted from your account. You can upload it again at any time.",
+          confirmLabel: "Remove QR code"
+        });
+        break;
+      case "confirm-qr-remove":
+        closeModal();
+        try {
+          await saveQr("");
+          toast("QR code removed.", "info");
+        } catch (err) {
+          toast(errorText(err), "err");
+        }
+        break;
+      case "share-qr": shareQr(id); break;
+      case "download-qr": downloadQr(); break;
+      case "open-settings": closeModal(); navigate("settings"); break;
       case "receipt": ui.modal = { type: "receipt", id: id, month: month || ui.feeMonth }; renderModal(); break;
 
       case "remind-student": {
@@ -976,6 +1159,10 @@
     }
     if (el.id === "restore-input" && el.files && el.files[0]) {
       restoreFromFile(el.files[0]);
+      return;
+    }
+    if (el.id === "qr-input") {
+      qrPicked(el);
     }
   });
 
@@ -993,6 +1180,7 @@
         upiId: String(data.get("upiId") || "").trim(),
         reminderNote: String(data.get("reminderNote") || "").trim(),
         reminderTemplate: String(data.get("reminderTemplate") || "").trim() || D.DEFAULT_TEMPLATE,
+        qrCode: db().settings.qrCode || "",
         theme: db().settings.theme
       };
       busy(form, "Saving…");

@@ -95,6 +95,7 @@
         teacherName: "",
         centreName: "",
         upiId: "",
+        qrCode: "",
         reminderNote: "",
         reminderTemplate: "",
         theme: (window.TDCloud && window.TDCloud.localTheme()) || "light"
@@ -113,6 +114,7 @@
         teacherName: "",
         centreName: "",
         upiId: "",
+        qrCode: "",
         reminderNote: "",
         reminderTemplate: "",
         theme: "light"
@@ -393,6 +395,7 @@
     info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
     download: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>'),
     upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 8 5-5 5 5"/><path d="M12 3v12"/>'),
+    qr: svg('<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3z"/><path d="M20 14v.01"/><path d="M20 20v.01"/><path d="M14 20v.01"/>'),
     print: svg('<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/>'),
     whatsapp: svg('<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.4L3 21l2.2-5.3A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.6 9.2c0 3 2.2 5.2 5.2 5.2.6 0 1.2-.5 1.2-1l-1.3-.8-1 .7a4 4 0 0 1-2-2l.7-1-.8-1.3c-.5 0-1 .6-1 1.2z"/>'),
     receipt: svg('<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/>'),

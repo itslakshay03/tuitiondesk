@@ -325,6 +325,7 @@
       teacherName: r.teacher_name || "",
       centreName: r.centre_name || "",
       upiId: r.upi_id || "",
+      qrCode: r.qr_code || "",
       reminderNote: r.reminder_note || "",
       reminderTemplate: r.reminder_template || "",
       theme: r.theme === "dark" ? "dark" : "light"
@@ -336,6 +337,7 @@
       teacher_name: settings.teacherName || "",
       centre_name: settings.centreName || "",
       upi_id: settings.upiId || "",
+      qr_code: settings.qrCode || "",
       reminder_note: settings.reminderNote || "",
       reminder_template: settings.reminderTemplate || null,
       theme: settings.theme === "dark" ? "dark" : "light"

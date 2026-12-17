@@ -168,7 +168,10 @@
         '<td data-label="Method" class="hide-sm hide-md"><span class="muted small">' + esc(method) + "</span></td>" +
         '<td class="actions">' +
           (r.remaining > 0
-            ? '<button class="btn btn-sm btn-primary" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "<span>Payment</span></button>"
+            ? '<button class="btn btn-sm btn-primary btn-label" type="button" data-action="quick-pay" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '" title="Record ' + T.money(r.remaining) + ' received today by UPI">' +
+                icons.check + "<span>" + T.money(r.remaining) + " received</span></button>" +
+              '<button class="btn btn-sm btn-label" type="button" data-action="record-payment" data-id="' + esc(s.id) + '" title="Different amount, another method, or an earlier date">' +
+                "<span>Other amount</span></button>"
             : '<button class="btn btn-sm" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "<span>Payment</span></button>") +
           (r.paid > 0
             ? '<button class="btn btn-sm" type="button" data-action="receipt" data-id="' + esc(s.id) + '">' + icons.receipt + "<span>Receipt</span></button>"

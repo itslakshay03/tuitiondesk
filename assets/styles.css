@@ -724,3 +724,40 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
   .bulk-head .btn { width: 100%; }
   .bulk-item { gap: 8px; }
 }
+
+/* ---------- One-tap payment confirm ---------- */
+.collect {
+  display: grid; gap: 10px; padding: 14px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.collect.is-paid { background: var(--paid-soft); border-color: color-mix(in srgb, var(--paid) 22%, transparent); }
+.collect-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.collect-label { font-size: 11.4px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.collect-amount { font-size: 25px; font-weight: 750; letter-spacing: -.02em; line-height: 1.12; font-variant-numeric: tabular-nums; color: var(--text); }
+.collect-amount.paid { display: inline-flex; align-items: center; gap: 6px; font-size: 16.5px; color: var(--paid); }
+.collect-amount.paid svg { width: 18px; height: 18px; }
+.collect-extra { font-size: 11.8px; font-weight: 600; color: var(--unpaid); background: var(--unpaid-soft); border-radius: 999px; padding: 3px 9px; }
+.collect .btn-confirm { flex: 1 1 190px; justify-content: center; font-weight: 650; }
+.collect p { margin: 0; }
+
+/* Keep the words on the two fee-row actions even when other buttons go icon-only. */
+@media (max-width: 1024px) {
+  .tbl td.actions .btn.btn-label { padding: 7px 10px; }
+  .tbl td.actions .btn.btn-label span { display: inline; }
+  .tbl td.actions .btn.btn-label svg { display: none; }
+}
+
+/* ---------- UPI QR code ---------- */
+.qr-preview {
+  display: grid; place-items: center; gap: 8px; min-height: 132px; padding: 14px;
+  border-radius: var(--radius-sm); border: 1px dashed var(--border-strong);
+  background: var(--surface-2); color: var(--muted); font-size: 12.6px; text-align: center;
+}
+.qr-preview img {
+  display: block; width: 100%; max-width: 190px; height: auto; padding: 6px;
+  border-radius: 10px; background: #fff; box-shadow: var(--shadow-sm);
+}
+.qr-preview.big img { max-width: 260px; }
+.qr-preview.is-empty svg { width: 30px; height: 30px; opacity: .55; }
