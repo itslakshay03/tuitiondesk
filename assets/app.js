@@ -711,6 +711,9 @@
         var bulkStudent = T.getStudent(id);
         if (!bulkStudent) break;
         D.markBulkSent(ui.feeMonth, id, true);
+        // One reminder toast at a time: walking a long list must not stack a
+        // wall of them over the button he needs next.
+        while (toastStack.firstChild) toastStack.removeChild(toastStack.firstChild);
         toast("Opened WhatsApp for " + bulkStudent.name + ". Send the message, then come back for the next one.");
         // After the tap has been handled, so the link is never torn out from
         // under the browser while it is following it.
