@@ -227,7 +227,7 @@
         '<div class="grow"><div class="person-name">' + esc(o.student.name) + "</div>" +
         '<div class="when">' + o.months.length + " month" + (o.months.length > 1 ? "s" : "") + " pending</div></div>" +
         '<div class="amount" style="color:var(--unpaid)">' + T.money(o.amount) + "</div>" +
-        '<button class="btn btn-sm btn-wa" type="button" data-action="remind-student" data-id="' + esc(o.student.id) + '" title="Send WhatsApp reminder">' + icons.whatsapp + "</button>" +
+        window.TDDetail.remindControl(o.student, T.studentMonth(o.student, month).remaining + o.amount, month, o.amount, { small: true, title: "Send WhatsApp reminder" }) +
       "</div>";
     }).join("") : '<div class="empty">' + icons.check + "<strong>Nothing overdue</strong><p>Every earlier month is fully collected. Nice work.</p></div>";
 

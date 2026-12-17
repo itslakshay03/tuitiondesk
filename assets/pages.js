@@ -174,7 +174,7 @@
             ? '<button class="btn btn-sm" type="button" data-action="receipt" data-id="' + esc(s.id) + '">' + icons.receipt + "<span>Receipt</span></button>"
             : "") +
           (r.remaining > 0
-            ? '<button class="btn btn-sm btn-wa" type="button" data-action="remind-student" data-id="' + esc(s.id) + '" aria-label="WhatsApp reminder">' + icons.whatsapp + "</button>"
+            ? window.TDDetail.remindControl(s, r.remaining + (overdueMonths ? overdueMonths.amount : 0), month, overdueMonths ? overdueMonths.amount : 0, { small: true, ariaLabel: "WhatsApp reminder" })
             : "") +
         "</td>" +
       "</tr>";

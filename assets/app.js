@@ -581,6 +581,25 @@
   /* ---------------- events ---------------- */
 
   document.addEventListener("click", async function (event) {
+    // A reminder on a phone hands WhatsApp off from this page, so the tap has
+    // to be picked up even when the app never takes over (WhatsApp not
+    // installed, or a browser that only looks like a phone). The same tab then
+    // moves on to the wa.me link instead of the tap doing nothing.
+    var waLink = event.target.closest("a[data-wa-fallback]");
+    if (waLink) {
+      var tookOver = document.hidden;
+      var noteHandoff = function () { if (document.hidden) tookOver = true; };
+      var noteBlur = function () { tookOver = true; };
+      document.addEventListener("visibilitychange", noteHandoff);
+      window.addEventListener("blur", noteBlur);
+      window.setTimeout(function () {
+        document.removeEventListener("visibilitychange", noteHandoff);
+        window.removeEventListener("blur", noteBlur);
+        if (tookOver || document.hidden) return;
+        window.location.href = waLink.getAttribute("data-wa-fallback");
+      }, 2000);
+    }
+
     var navEl = event.target.closest("[data-nav]");
     if (navEl) {
       event.preventDefault();
@@ -659,18 +678,20 @@
       case "receipt": ui.modal = { type: "receipt", id: id, month: month || ui.feeMonth }; renderModal(); break;
 
       case "remind-student": {
+        // The reminder itself is a plain link now (see D.remindControl): this
+        // button only appears for a student without a usable number.
         var student = T.getStudent(id);
         if (!student) break;
-        var overdue = T.overdueByStudent(ui.feeMonth).find(function (o) { return o.student.id === id; });
-        var row = T.studentMonth(student, ui.feeMonth);
-        var totalDue = row.remaining + (overdue ? overdue.amount : 0);
-        if (!student.phone || T.digitsOnly(student.phone).length < 10) {
-          toast("Add a 10-digit phone number for " + student.name + " first.", "err");
-          openModal({ type: "student", id: id });
+        if (student.phone && T.digitsOnly(student.phone).length >= 10) {
+          // A page cached before that change can still send the old button.
+          var overdue = T.overdueByStudent(ui.feeMonth).find(function (o) { return o.student.id === id; });
+          var row = T.studentMonth(student, ui.feeMonth);
+          var totalDue = row.remaining + (overdue ? overdue.amount : 0);
+          window.location.href = D.whatsappLink(student, totalDue, ui.feeMonth, overdue ? overdue.amount : 0);
           break;
         }
-        window.open(D.whatsappLink(student, totalDue, ui.feeMonth, overdue ? overdue.amount : 0), "_blank", "noopener");
-        toast("WhatsApp opened with the message ready to send.");
+        toast("Add a 10-digit phone number for " + student.name + " first.", "err");
+        openModal({ type: "student", id: id });
         break;
       }
 

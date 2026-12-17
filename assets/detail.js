@@ -42,6 +42,47 @@
     return "https://wa.me/" + number + "?text=" + text;
   }
 
+  // WhatsApp's own scheme, for the same message, so a phone can hand the
+  // message over from this page instead of opening a second one.
+  function whatsappAppLink(student, amount, month, earlier) {
+    var number = T.waNumber(student.phone);
+    var text = encodeURIComponent(reminderMessage(student, amount, month, earlier));
+    return "whatsapp://send?phone=" + number + "&text=" + text;
+  }
+
+  function hasWhatsAppNumber(student) {
+    return !!student && T.digitsOnly(student.phone).length >= 10;
+  }
+
+  function touchDevice() {
+    try {
+      if (window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches) return true;
+    } catch (err) { /* fall through to the user agent */ }
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  }
+
+  // The one reminder control, used on every page. It is a real link to
+  // WhatsApp, so the browser makes the handoff and no script has to open a
+  // window: window.open and target="_blank" leave an empty tab behind on iOS,
+  // and Back then lands on that blank page instead of TuitionDesk. On a phone
+  // the link uses WhatsApp's own scheme in the page that is already open, so
+  // nothing is added to history and Back keeps working; on a computer it is a
+  // normal wa.me link in a new tab. A student without a 10-digit number keeps
+  // the button that asks for one.
+  function remindControl(student, amount, month, earlier, opts) {
+    var o = opts || {};
+    var cls = "btn btn-wa" + (o.small ? " btn-sm" : "");
+    var attrs = (o.title ? ' title="' + esc(o.title) + '"' : "") + (o.ariaLabel ? ' aria-label="' + esc(o.ariaLabel) + '"' : "");
+    var inner = icons.whatsapp + (o.label ? " " + o.label : "");
+    if (!hasWhatsAppNumber(student)) {
+      return '<button class="' + cls + '" type="button" data-action="remind-student" data-id="' + esc(student.id) + '"' + attrs + ">" + inner + "</button>";
+    }
+    if (touchDevice()) {
+      return '<a class="' + cls + '" href="' + esc(whatsappAppLink(student, amount, month, earlier)) + '" data-wa-fallback="' + esc(whatsappLink(student, amount, month, earlier)) + '"' + attrs + ">" + inner + "</a>";
+    }
+    return '<a class="' + cls + '" href="' + esc(whatsappLink(student, amount, month, earlier)) + '" target="_blank" rel="noopener noreferrer"' + attrs + ">" + inner + "</a>";
+  }
+
   /* ---------------- reminders page ---------------- */
 
   function viewReminders(state) {
@@ -56,7 +97,6 @@
       var extra = overdueMap[s.id] ? overdueMap[s.id].amount : 0;
       var totalDue = r.remaining + extra;
       var message = reminderMessage(s, totalDue, month, extra);
-      var link = whatsappLink(s, totalDue, month, extra);
       return '<article class="card card-pad" style="display:grid;gap:12px">' +
         '<div class="row">' +
           '<div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
@@ -66,7 +106,7 @@
         "</div>" +
         '<div class="small" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:11px 13px;line-height:1.55;color:var(--text-2)">' + esc(message) + "</div>" +
         '<div class="row">' +
-          '<a class="btn btn-wa" href="' + esc(link) + '" target="_blank" rel="noopener">' + icons.whatsapp + "Send on WhatsApp</a>" +
+          remindControl(s, totalDue, month, extra, { label: "Send on WhatsApp" }) +
           '<button class="btn" type="button" data-action="copy-reminder" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.copy + "Copy message</button>" +
           '<button class="btn btn-ghost" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
         "</div>" +
@@ -188,6 +228,8 @@
 
     var total = all.reduce(function (sum, p) { return sum + p.amount; }, 0);
     var current = T.studentMonth(s, month);
+    var overdue = T.overdueByStudent(month).find(function (o) { return o.student.id === s.id; });
+    var dueNow = current.remaining + (overdue ? overdue.amount : 0);
 
     return '<div class="drawer-backdrop" data-action="close-drawer"></div>' +
       '<aside class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + '">' +
@@ -211,7 +253,7 @@
             '<button class="btn btn-primary" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>" +
             (s.archived
               ? '<button class="btn" type="button" data-action="restore-student" data-id="' + esc(s.id) + '">' + icons.refresh + "Restore</button>"
-              : (current.remaining > 0 ? '<button class="btn btn-wa" type="button" data-action="remind-student" data-id="' + esc(s.id) + '">' + icons.whatsapp + "Remind</button>" : "") +
+              : (current.remaining > 0 ? remindControl(s, dueNow, month, overdue ? overdue.amount : 0, { label: "Remind" }) : "") +
                 '<button class="btn" type="button" data-action="archive-student" data-id="' + esc(s.id) + '">' + icons.archive + "Archive</button>") +
             '<button class="btn" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "Edit</button>" +
           "</div>" +
@@ -425,6 +467,8 @@
     DEFAULT_TEMPLATE: DEFAULT_TEMPLATE,
     reminderMessage: reminderMessage,
     whatsappLink: whatsappLink,
+    whatsappAppLink: whatsappAppLink,
+    remindControl: remindControl,
     viewReminders: viewReminders,
     viewSettings: viewSettings,
     drawer: drawer,
