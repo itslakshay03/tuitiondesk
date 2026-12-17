@@ -8,8 +8,8 @@ A fee management dashboard for private tuition teachers and small coaching centr
 
 - **Dashboard** — total students, expected fees, collected, pending, paid/unpaid counts and collection rate for the selected month, a 6-month collection bar chart, a paid-vs-pending donut, recent payments and overdue students.
 - **Students** — add, edit and delete students with name, class, batch, parent name, phone, joining date and monthly fee. Search by name/parent/phone and filter by class, batch or payment status. Each student has a history drawer with every payment. A student who stops coming can be **archived** instead of deleted: they drop out of this month's expected fees and out of pending, their past payments and receipts stay, and **Show archived** lists them so they can be restored.
-- **Fee collection** — month-by-month tracking with Paid / Partially Paid / Unpaid status, payment amount, date and method (UPI, Cash, Bank Transfer, Card, Cheque), automatic remaining balance and overdue detection.
-- **Reminders** — one tap opens WhatsApp with a pre-filled, editable message for the student's parent, including any earlier dues.
+- **Fee collection** — month-by-month tracking with Paid / Partially Paid / Unpaid status, payment amount, date and method (UPI, Cash, Bank Transfer, Card, Cheque), automatic remaining balance and overdue detection. When money is still due, one tap records the full remaining amount for that month, today, by UPI; **Other amount** opens the full form for a part payment, another method, a back-dated entry or a note.
+- **Reminders** — one tap opens WhatsApp with a pre-filled, editable message for the student's parent, including any earlier dues. **Send QR** shares your own UPI QR code picture through the phone's share sheet (WhatsApp takes text through a link but not an image).
 - **Receipts** — a printable fee receipt (Print / Save as PDF) and a downloadable self-contained HTML copy.
 - **Data** — CSV export for students and payments, JSON backup and restore, load or remove demo data. Student and payment records are stored in the signed-in teacher's Supabase account. Settings are separate, and removing demo data clears all students and payments for that account while keeping the settings and login.
 
@@ -34,6 +34,7 @@ assets/app.js         routing and event wiring
 
 - `migrations/2026-12-16-students-archived.sql` — adds the `archived` / `archived_at` columns to `students` (archive instead of delete).
 - `migrations/2026-12-16-clear-student-data.sql` — adds `clear_student_data()`, which atomically deletes only the signed-in account's students and payments.
+- `migrations/2026-12-18-profile-qr-code.sql` — adds `profiles.qr_code`, where the teacher's uploaded UPI QR picture is kept.
 
 ## Run locally
 

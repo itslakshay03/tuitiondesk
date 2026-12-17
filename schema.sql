@@ -18,12 +18,18 @@ create table if not exists public.profiles (
   teacher_name      text not null default '',
   centre_name       text not null default '',
   upi_id            text not null default '',
+  qr_code           text not null default '',
   reminder_note     text not null default '',
   reminder_template text,
   theme             text not null default 'light' check (theme in ('light', 'dark')),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
+
+-- ---------- QR code picture ----------
+-- The teacher's UPI QR, as a data URL, so a reminder can share it. Adding the
+-- column is the whole migration; the row level policy above already covers it.
+alter table public.profiles add column if not exists qr_code text not null default '';
 
 -- ---------- students ----------
 create table if not exists public.students (
