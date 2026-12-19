@@ -117,13 +117,20 @@ a:hover { text-decoration: underline; }
 
 .sidebar {
   width: var(--sidebar-w); flex: 0 0 var(--sidebar-w);
-  position: sticky; top: 0; height: 100vh;
+  position: sticky; top: 0;
+  /* 100dvh follows the part of the screen a phone browser actually shows, so the
+     account block and Sign out at the bottom never end up under the URL bar. */
+  height: 100vh; height: 100dvh;
   display: flex; flex-direction: column; gap: 8px;
   padding: 22px 16px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(14px);
   border-right: 1px solid var(--border);
   z-index: 40;
+  /* The sidebar itself never scrolls: the menu list takes the scroll if the
+     window is too short, so the footer stays pinned and wheel over the sidebar
+     keeps scrolling the page. */
+  overflow: hidden;
 }
 .brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 18px; }
 .brand-mark {
@@ -135,7 +142,10 @@ a:hover { text-decoration: underline; }
 .brand-name { font-weight: 700; font-size: 16.5px; letter-spacing: -0.02em; line-height: 1.15; }
 .brand-sub { font-size: 11.5px; color: var(--muted); letter-spacing: .02em; }
 
-.nav { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.nav {
+  display: flex; flex-direction: column; gap: 3px; margin-top: 2px;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+}
 .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted-2); padding: 10px 12px 6px; font-weight: 600; }
 .nav-item {
   display: flex; align-items: center; gap: 11px;
@@ -399,12 +409,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.7px; }
 .modal-root:empty, .drawer-root:empty { display: none; }
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px;
+  /* Match the visible screen, not the layout viewport, so a bottom sheet and its
+     buttons are not pushed under a phone browser's toolbar. */
+  height: 100vh; height: 100dvh;
   background: rgba(9, 12, 22, .5); backdrop-filter: blur(3px);
   animation: fade .18s ease both;
 }
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 .modal {
-  width: min(560px, 100%); max-height: min(88vh, 860px); overflow: auto;
+  width: min(560px, 100%); max-height: min(88vh, 860px); max-height: min(88dvh, 860px); overflow: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
   box-shadow: var(--shadow-lg); animation: pop .22s cubic-bezier(.2, .8, .3, 1) both;
 }
@@ -424,6 +437,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.7px; }
 .drawer-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(9, 12, 22, .42); backdrop-filter: blur(2px); animation: fade .18s ease both; }
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 85; width: min(520px, 100%);
+  height: 100vh; height: 100dvh;
   background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; animation: slide .26s cubic-bezier(.2, .8, .3, 1) both;
 }
@@ -500,10 +514,11 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
   .tbl td.actions .btn span { display: none; }
   .tbl td.actions .btn { padding: 7px 9px; }
   .sidebar {
-    position: fixed; left: 0; top: 0; bottom: 0; height: 100vh;
+    position: fixed; left: 0; top: 0;
+    height: 100vh; height: 100dvh;
     transform: translateX(-104%); transition: transform .26s cubic-bezier(.2,.8,.3,1);
     box-shadow: var(--shadow-lg); width: 280px; flex-basis: 280px;
-    overflow-y: auto; overscroll-behavior: contain;
+    overflow: hidden;
   }
   body.nav-open .sidebar { transform: none; }
   .nav-scrim { position: fixed; inset: 0; z-index: 35; background: rgba(9,12,22,.45); animation: fade .2s ease both; }
@@ -528,7 +543,7 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
   .toolbar .search { width: 100%; min-width: 0; }
   .filter-group { width: 100%; }
   .filter-group .select { flex: 1 1 30%; min-width: 0; }
-  .modal { border-radius: 18px 18px 0 0; align-self: end; max-height: 92vh; }
+  .modal { border-radius: 18px 18px 0 0; align-self: end; max-height: 92vh; max-height: 92dvh; }
   .modal-backdrop { padding: 0; align-items: end; }
   .toast-stack { right: 10px; left: 10px; bottom: 10px; width: auto; }
   .kv { grid-template-columns: 1fr; }
@@ -675,6 +690,14 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
 }
 
 .side-signout { width: 100%; margin-top: 10px; justify-content: center; }
+
+/* Short screens (a phone held sideways): give the menu the room, keep Sign out
+   pinned at the bottom, and drop the account note rather than clip the list. */
+@media (max-height: 520px) {
+  .sidebar { padding: 14px 14px; gap: 4px; }
+  .brand { padding: 0 6px 8px; }
+  .side-note { display: none; }
+}
 
 .boot-err { text-align: center; padding: 0 22px; }
 .boot-err .btn { margin-top: 6px; }
