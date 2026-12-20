@@ -14,6 +14,7 @@
   // "Nov" for a month in the same year as the one on screen, "Nov 25" when it
   // is an older year. Short enough to sit beside a fee.
   function monthChipLabel(month, refMonth) {
+    if (!T.isMonthKey(month)) return "Earlier";
     var parts = String(month).split("-");
     var name = (T.MONTH_NAMES[Number(parts[1]) - 1] || "").slice(0, 3);
     return String(month).slice(0, 4) === String(refMonth).slice(0, 4) ? name : name + " " + parts[0].slice(2);

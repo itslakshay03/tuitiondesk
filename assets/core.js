@@ -13,15 +13,33 @@
 
   function currentMonthKey() { return monthKeyOf(new Date()); }
 
+  // The database stores a fee month as text and only accepts a zero-padded
+  // "YYYY-MM" (check constraint payments_month_check). Everything that turns a
+  // month into a row value goes through here, so a stray "2024-1" or a broken
+  // picker value can never reach the server.
+  function isMonthKey(value) { return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(value == null ? "" : value)); }
+
+  function normaliseMonth(value, fallback) {
+    var raw = String(value == null ? "" : value).trim();
+    if (isMonthKey(raw)) return raw;
+    var loose = raw.match(/^(\d{4})-(\d{1,2})$/);
+    if (loose) {
+      var m = Number(loose[2]);
+      if (m >= 1 && m <= 12) return loose[1] + "-" + pad2(m);
+    }
+    return fallback || currentMonthKey();
+  }
+
   function monthLabel(key, short) {
     var parts = String(key).split("-");
     var m = Number(parts[1]) - 1;
     var name = MONTH_NAMES[m] || "";
+    if (!name) return String(key);
     return short ? name.slice(0, 3) + " " + parts[0].slice(2) : name + " " + parts[0];
   }
 
   function shiftMonth(key, delta) {
-    var parts = String(key).split("-");
+    var parts = normaliseMonth(key).split("-");
     var d = new Date(Number(parts[0]), Number(parts[1]) - 1 + delta, 1);
     return monthKeyOf(d);
   }
@@ -443,6 +461,8 @@
     icons: icons,
     monthKeyOf: monthKeyOf,
     currentMonthKey: currentMonthKey,
+    isMonthKey: isMonthKey,
+    normaliseMonth: normaliseMonth,
     monthLabel: monthLabel,
     shiftMonth: shiftMonth,
     money: money,

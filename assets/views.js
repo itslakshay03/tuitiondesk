@@ -86,7 +86,7 @@
   // are showing. It is the same ui.feeMonth the Fee Collection page uses, so a
   // payment recorded while November is in view is a November payment.
   function monthJump(state) {
-    var month = state.ui.feeMonth;
+    var month = T.normaliseMonth(state.ui.feeMonth);
     var now = T.currentMonthKey();
     var options = monthRange(month).map(function (m) {
       return '<option value="' + m + '"' + (m === month ? " selected" : "") + ">" + esc(T.monthLabel(m)) + "</option>";

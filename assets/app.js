@@ -162,6 +162,10 @@
   function render(opts) {
     var options = opts || {};
     if (!signedIn()) { showSignIn(); return; }
+    // A month is only ever a zero-padded "YYYY-MM" key. Anything else that got
+    // in (an old picker bug, a restored backup) falls back to this month rather
+    // than travelling into a database write.
+    ui.feeMonth = T.normaliseMonth(ui.feeMonth);
     var s = { db: db(), ui: ui };
     if (!appEl.querySelector("#sidebar")) {
       appEl.innerHTML = V.shell(s, contentFor(ui.route));
@@ -438,7 +442,7 @@
 
   async function savePayment(form) {
     var studentId = form.getAttribute("data-id");
-    var month = form.getAttribute("data-month") || ui.feeMonth;
+    var month = T.normaliseMonth(form.getAttribute("data-month") || ui.feeMonth);
     var student = T.getStudent(studentId);
     if (!student) return;
     var data = new FormData(form);
@@ -472,7 +476,7 @@
   async function quickPay(button) {
     if (!button || button.getAttribute("data-busy")) return;
     var studentId = button.getAttribute("data-id");
-    var month = button.getAttribute("data-month") || ui.feeMonth;
+    var month = T.normaliseMonth(button.getAttribute("data-month") || ui.feeMonth);
     var student = T.getStudent(studentId);
     if (!student) return;
     var row = T.studentMonth(student, month);
@@ -1150,15 +1154,24 @@
       return;
     }
     if (el.getAttribute && el.getAttribute("data-month-jump") !== null && el.tagName === "SELECT") {
-      var picked = String(el.value || "");
-      if (/^\d{4}-\d{2}$/.test(picked)) { ui.feeMonth = picked; render(); }
+      ui.feeMonth = T.normaliseMonth(el.value, ui.feeMonth);
+      render();
       return;
     }
+    // The Fee Collection picker has two selects: a month whose value is a full
+    // "YYYY-MM" key, and a year. Read them as they are instead of re-deriving
+    // the number, and keep the result a valid key: "2026-01", never "2026-NaN".
     if (el.getAttribute && el.getAttribute("data-month-pick")) {
-      var parts = ui.feeMonth.split("-");
+      var parts = T.normaliseMonth(ui.feeMonth).split("-");
       var which = el.getAttribute("data-month-pick");
-      if (which === "month") ui.feeMonth = parts[0] + "-" + String(Number(el.value)).padStart(2, "0");
-      if (which === "year") ui.feeMonth = el.value + "-" + parts[1];
+      var picked = String(el.value || "");
+      if (which === "month") {
+        var mm = /^\d{4}-(\d{2})$/.test(picked) ? picked.slice(5) : (/^\d{1,2}$/.test(picked) ? T.normaliseMonth(parts[0] + "-" + picked).slice(5) : parts[1]);
+        ui.feeMonth = T.normaliseMonth(parts[0] + "-" + mm, ui.feeMonth);
+      }
+      if (which === "year") {
+        ui.feeMonth = T.normaliseMonth(/^\d{4}$/.test(picked) ? picked + "-" + parts[1] : ui.feeMonth, ui.feeMonth);
+      }
       render();
       return;
     }

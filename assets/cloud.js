@@ -413,6 +413,13 @@
     },
 
     async addPayment(payment) {
+      // The payments table only accepts a zero-padded "YYYY-MM" month
+      // (payments_month_check). Catch a bad one here with a sentence the teacher
+      // can act on instead of a raw Postgres error.
+      var month = String((payment && payment.month) || "");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        throw new Error("That fee month is not valid. Pick the month again and retry.");
+      }
       var rows = await rest("/payments?select=*", {
         method: "POST",
         prefer: "return=representation",
