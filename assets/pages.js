@@ -11,6 +11,33 @@
     return '<span class="badge ' + status + '">' + label + "</span>";
   }
 
+  // "Nov" for a month in the same year as the one on screen, "Nov 25" when it
+  // is an older year. Short enough to sit beside a fee.
+  function monthChipLabel(month, refMonth) {
+    var parts = String(month).split("-");
+    var name = (T.MONTH_NAMES[Number(parts[1]) - 1] || "").slice(0, 3);
+    return String(month).slice(0, 4) === String(refMonth).slice(0, 4) ? name : name + " " + parts[0].slice(2);
+  }
+
+  // Dues from earlier months, for one student, as month-labelled chips. They are
+  // deliberately outside the month's own figures: a November fee is a November
+  // fee, but the teacher still sees who owes it while working in December.
+  function duesChips(dues, refMonth, limit) {
+    if (!dues.length) return "";
+    var shown = dues.slice(0, limit || 3);
+    var chips = shown.map(function (d) {
+      return '<span class="due-chip">' + esc(monthChipLabel(d.month, refMonth)) + " · " + T.money(d.amount) + " due</span>";
+    }).join("");
+    if (dues.length > shown.length) {
+      chips += '<span class="due-chip more">+' + (dues.length - shown.length) + " more</span>";
+    }
+    return '<div class="due-chips">' + chips + "</div>";
+  }
+
+  function duesTotal(dues) {
+    return dues.reduce(function (sum, d) { return sum + d.amount; }, 0);
+  }
+
   function statusOptions(current) {
     var opts = [["", "All statuses"], ["paid", "Paid"], ["partial", "Partial"], ["unpaid", "Unpaid"]];
     return opts.map(function (o) {
@@ -68,13 +95,19 @@
     var rows = list.map(function (s) {
       var row = T.studentMonth(s, month);
       var archived = !!s.archived;
+      var dues = T.duesBefore(s, month);
+      var dueLine = dues.length
+        ? '<div class="due-line">' + T.money(duesTotal(dues)) + " due · " +
+            dues.slice(0, 3).map(function (d) { return esc(monthChipLabel(d.month, month)); }).join(", ") +
+            (dues.length > 3 ? " +" + (dues.length - 3) + " more" : "") + "</div>"
+        : "";
       return '<tr' + (archived ? ' class="is-archived"' : "") + ">" +
         '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
           '<div><div class="person-name">' + esc(s.name) + (archived ? ' <span class="badge archived">Archived</span>' : "") + '</div><div class="person-sub">' + esc(s.parentName || "—") + "</div></div></div></td>" +
         '<td data-label="Class"><span class="badge neutral">' + esc(s.className) + "</span> <span class=\"muted small\">" + esc(s.batch) + "</span></td>" +
         '<td data-label="Phone" class="hide-sm hide-md"><span class="mono">' + esc(s.phone || "—") + "</span></td>" +
         '<td data-label="Fee" class="num">' + T.money(s.monthlyFee) + "</td>" +
-        '<td data-label="Status">' + (archived ? '<span class="muted small">Not billed</span>' : statusBadge(row.status)) + "</td>" +
+        '<td data-label="Status">' + (archived ? '<span class="muted small">Not billed</span>' : statusBadge(row.status) + dueLine) + "</td>" +
         '<td class="actions">' +
           '<button class="btn btn-sm" type="button" data-action="student-history" data-id="' + esc(s.id) + '">' + icons.history + "<span>History</span></button>" +
           (archived
@@ -155,12 +188,12 @@
     var body = rows.map(function (r) {
       var s = r.student;
       var method = r.lastPayment ? r.lastPayment.method : "—";
-      var overdueMonths = T.overdueByStudent(month).find(function (o) { return o.student.id === s.id; });
+      var dues = T.duesBefore(s, month);
+      var earlier = duesTotal(dues);
       return "<tr>" +
         '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
           '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.className) + " · " + esc(s.batch) +
-          (overdueMonths ? ' · <span style="color:var(--unpaid);font-weight:650">' + overdueMonths.months.length + " overdue</span>" : "") +
-          "</div></div></div></td>" +
+          "</div>" + duesChips(dues, month, 3) + "</div></div></td>" +
         '<td data-label="Fee" class="num">' + T.money(r.fee) + "</td>" +
         '<td data-label="Paid" class="num">' + T.money(r.paid) + "</td>" +
         '<td data-label="Remaining" class="num">' + (r.remaining ? '<span style="color:var(--unpaid);font-weight:650">' + T.money(r.remaining) + "</span>" : T.money(0)) + "</td>" +
@@ -177,7 +210,7 @@
             ? '<button class="btn btn-sm" type="button" data-action="receipt" data-id="' + esc(s.id) + '">' + icons.receipt + "<span>Receipt</span></button>"
             : "") +
           (r.remaining > 0
-            ? window.TDDetail.remindControl(s, r.remaining + (overdueMonths ? overdueMonths.amount : 0), month, overdueMonths ? overdueMonths.amount : 0, { small: true, ariaLabel: "WhatsApp reminder" })
+            ? window.TDDetail.remindControl(s, r.remaining + earlier, month, earlier, { small: true, ariaLabel: "WhatsApp reminder" })
             : "") +
         "</td>" +
       "</tr>";

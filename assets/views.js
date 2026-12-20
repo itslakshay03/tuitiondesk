@@ -16,7 +16,7 @@
   ];
 
   var TITLES = {
-    dashboard: ["Dashboard", "A quick look at this month's fees"],
+    dashboard: ["Dashboard", "Fees, collections and dues at a glance"],
     students: ["Students", "Add, edit and manage every student"],
     fees: ["Fee Collection", "Mark payments and track what is due"],
     reminders: ["Reminders", "Send a polite WhatsApp nudge in one tap"],
@@ -52,6 +52,51 @@
     "</aside>";
   }
 
+  // Every month that has something to show, newest first: from the first student
+  // or payment on record (and never fewer than the six months the chart draws)
+  // up to the month in view.
+  function monthRange(selected) {
+    var now = T.currentMonthKey();
+    var first = now;
+    var data = T.getDB() || {};
+    (data.students || []).forEach(function (s) {
+      var joined = String(s.joinDate || "").slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(joined) && joined < first) first = joined;
+    });
+    (data.payments || []).forEach(function (p) {
+      if (/^\d{4}-\d{2}$/.test(String(p.month)) && p.month < first) first = p.month;
+    });
+    var sixBack = T.shiftMonth(now, -5);
+    if (first > sixBack) first = sixBack;
+    if (selected && selected < first) first = selected;
+    var last = now;
+    if (selected && selected > last) last = selected;
+    var out = [];
+    var month = first;
+    var guard = 0;
+    while (month <= last && guard < 120) {
+      out.push(month);
+      month = T.shiftMonth(month, 1);
+      guard += 1;
+    }
+    return out.reverse();
+  }
+
+  // The dashboard's month: which month the cards, the donut and the payment list
+  // are showing. It is the same ui.feeMonth the Fee Collection page uses, so a
+  // payment recorded while November is in view is a November payment.
+  function monthJump(state) {
+    var month = state.ui.feeMonth;
+    var now = T.currentMonthKey();
+    var options = monthRange(month).map(function (m) {
+      return '<option value="' + m + '"' + (m === month ? " selected" : "") + ">" + esc(T.monthLabel(m)) + "</option>";
+    }).join("");
+    return '<div class="month-jump">' +
+      '<select class="select month-jump-select" data-month-jump aria-label="Month shown on the dashboard">' + options + "</select>" +
+      (month === now ? "" : '<button class="btn btn-sm btn-ghost month-jump-now" type="button" data-action="month-today">This month</button>') +
+    "</div>";
+  }
+
   function topbar(state) {
     var t = TITLES[state.ui.route] || TITLES.dashboard;
     var theme = state.db.settings.theme === "dark" ? "light" : "dark";
@@ -60,6 +105,7 @@
     return '<header class="topbar">' +
       '<button class="btn btn-icon btn-ghost menu-btn" type="button" data-action="toggle-nav" aria-label="Open menu">' + icons.menu + "</button>" +
       '<div class="page-head"><h1 class="page-title">' + esc(t[0]) + '</h1><p class="page-sub">' + esc(t[1]) + "</p></div>" +
+      (state.ui.route === "dashboard" ? monthJump(state) : "") +
       '<div class="topbar-actions">' +
         '<button class="btn btn-icon btn-ghost" type="button" data-action="toggle-theme" aria-label="' + themeLabel + '" title="' + themeLabel + '">' + themeIcon + "</button>" +
         '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + '<span class="hide-sm">Add student</span></button>' +
@@ -176,16 +222,16 @@
     var delta = prev.collected ? Math.round(((totals.collected - prev.collected) / prev.collected) * 100) : 0;
     var overdue = T.overdueByStudent(month);
     var overdueAmount = overdue.reduce(function (s, o) { return s + o.amount; }, 0);
-    var recent = T.recentPayments(6);
+    var recent = T.recentPayments(6, month);
     var months = T.lastMonths(month, 6);
 
     var cards = [
       statCard({
-        label: "Total students", icon: "users", tint: "var(--accent-soft)", tone: "var(--accent)",
-        value: students, foot: '<span class="muted">' + totals.count + " billed in " + esc(T.monthLabel(month)) + (archivedCount ? " · " + archivedCount + " archived" : "") + "</span>"
+        label: "Students billed", icon: "users", tint: "var(--accent-soft)", tone: "var(--accent)",
+        value: totals.count, foot: '<span class="muted">' + esc(T.monthLabel(month)) + (archivedCount ? " · " + archivedCount + " archived" : "") + "</span>"
       }),
       statCard({
-        label: "Expected this month", icon: "wallet", tint: "var(--info-soft)", tone: "var(--info)",
+        label: "Expected", icon: "wallet", tint: "var(--info-soft)", tone: "var(--info)",
         value: T.money(totals.expected), small: true, foot: '<span class="muted">' + esc(T.monthLabel(month)) + " total fees</span>"
       }),
       statCard({
@@ -219,7 +265,7 @@
         '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(p.method) + " · " + esc(T.monthLabel(p.month, true)) + (student && student.archived ? " · archived" : "") + "</div></div>" +
         '<div class="amount">' + T.money(p.amount) + "</div>" +
       "</div>";
-    }).join("") : '<div class="empty">' + icons.receipt + "<strong>No payments yet</strong><p>Record a payment from the Fee Collection page and it will show up here.</p></div>";
+    }).join("") : '<div class="empty">' + icons.receipt + "<strong>No payments in " + esc(T.monthLabel(month)) + "</strong><p>Record a payment from the Fee Collection page and it will show up here.</p></div>";
 
     var overdueList = overdue.length ? overdue.slice(0, 5).map(function (o) {
       return '<div class="list-row">' +
@@ -254,7 +300,7 @@
 
       '<section class="split">' +
         '<article class="card">' +
-          '<div class="card-head"><div><div class="card-title">Recent payments</div><div class="card-sub">Latest six entries</div></div>' +
+          '<div class="card-head"><div><div class="card-title">Recent payments</div><div class="card-sub">Latest six entries in ' + esc(T.monthLabel(month)) + "</div></div>" +
             '<div class="card-tools"><button class="btn btn-sm btn-ghost" type="button" data-nav="fees">View all</button></div></div>' +
           '<div class="list">' + recentList + "</div>" +
         "</article>" +

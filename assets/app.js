@@ -1149,6 +1149,11 @@
       render();
       return;
     }
+    if (el.getAttribute && el.getAttribute("data-month-jump") !== null && el.tagName === "SELECT") {
+      var picked = String(el.value || "");
+      if (/^\d{4}-\d{2}$/.test(picked)) { ui.feeMonth = picked; render(); }
+      return;
+    }
     if (el.getAttribute && el.getAttribute("data-month-pick")) {
       var parts = ui.feeMonth.split("-");
       var which = el.getAttribute("data-month-pick");

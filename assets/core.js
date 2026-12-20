@@ -290,6 +290,28 @@
     return out.sort(function (a, b) { return a.month < b.month ? -1 : a.month > b.month ? 1 : 0; });
   }
 
+  // What one student still owes for the months before the one in view: newest
+  // first, at most a year back, never before the first month on record. These
+  // are kept out of the month's totals on purpose - a November due belongs to
+  // November - but they are shown next to the student so nothing gets lost.
+  function duesBefore(student, month) {
+    var out = [];
+    if (!student || student.archived) return out;
+    var start = billingStart();
+    var joinMonth = String(student.joinDate || "").slice(0, 7);
+    var m = shiftMonth(month, -1);
+    var guard = 0;
+    while (guard < 12 && m >= start) {
+      if (!joinMonth || joinMonth <= m) {
+        var row = studentMonth(student, m);
+        if (row.remaining > 0) out.push({ month: m, amount: row.remaining });
+      }
+      m = shiftMonth(m, -1);
+      guard += 1;
+    }
+    return out;
+  }
+
   function overdueByStudent(upToMonth) {
     var map = {};
     overdueRows(upToMonth).forEach(function (r) {
@@ -301,8 +323,9 @@
       .sort(function (a, b) { return b.amount - a.amount; });
   }
 
-  function recentPayments(limit) {
-    return db.payments.slice().sort(function (a, b) {
+  // Newest first. Pass a month to keep only the payments recorded against it.
+  function recentPayments(limit, month) {
+    return db.payments.filter(function (p) { return !month || p.month === month; }).sort(function (a, b) {
       if (a.date === b.date) return a.id < b.id ? 1 : -1;
       return a.date < b.date ? 1 : -1;
     }).slice(0, limit || 6);
@@ -450,6 +473,7 @@
     overdueRows: overdueRows,
     billingStart: billingStart,
     overdueByStudent: overdueByStudent,
+    duesBefore: duesBefore,
     recentPayments: recentPayments,
     lastMonths: lastMonths,
     classList: classList,
