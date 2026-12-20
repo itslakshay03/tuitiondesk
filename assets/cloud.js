@@ -282,6 +282,7 @@
       parentName: row.parent_name || "",
       phone: row.phone || "",
       joinDate: row.join_date || "",
+      createdAt: row.created_at || "",
       monthlyFee: Number(row.monthly_fee) || 0,
       archived: row.archived === true,
       archivedAt: row.archived_at || ""

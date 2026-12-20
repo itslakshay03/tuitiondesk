@@ -234,6 +234,27 @@
     return paymentsFor(studentId, month).reduce(function (sum, p) { return sum + p.amount; }, 0);
   }
 
+  // The month a student's fees start: their joining month. Nothing is billed,
+  // owed or shown before it. A student with no date on record falls back to the
+  // first month they have a payment for, then the month the row was created,
+  // then this month - never to a month before they existed.
+  function joinMonthOf(student) {
+    if (!student) return currentMonthKey();
+    var raw = String(student.joinDate || "").slice(0, 7);
+    if (isMonthKey(raw)) return raw;
+    var loose = String(student.joinDate || "").match(/^(\d{4})-(\d{1,2})/);
+    if (loose && Number(loose[2]) >= 1 && Number(loose[2]) <= 12) return loose[1] + "-" + pad2(Number(loose[2]));
+    var earliest = "";
+    db.payments.forEach(function (p) {
+      if (p.studentId !== student.id || !isMonthKey(p.month)) return;
+      if (!earliest || p.month < earliest) earliest = p.month;
+    });
+    if (earliest) return earliest;
+    var created = String(student.createdAt || "").slice(0, 7);
+    if (isMonthKey(created)) return created;
+    return currentMonthKey();
+  }
+
   function studentMonth(student, month) {
     var fee = student.monthlyFee;
     var paid = paidAmount(student.id, month);
@@ -241,8 +262,8 @@
     var status = paid <= 0 ? "unpaid" : remaining === 0 ? "paid" : "partial";
     var list = paymentsFor(student.id, month);
     var last = list.length ? list[list.length - 1] : null;
-    var joinMonth = String(student.joinDate || "").slice(0, 7);
-    var joined = !joinMonth || joinMonth <= month;
+    var joinMonth = joinMonthOf(student);
+    var joined = joinMonth <= month;
     return {
       student: student, month: month, fee: fee, paid: paid, remaining: remaining,
       status: status, payments: list, lastPayment: last, joined: joined,
@@ -253,7 +274,7 @@
 
   function monthRows(month) {
     return db.students
-      .filter(function (s) { return String(s.joinDate || "").slice(0, 7) <= month; })
+      .filter(function (s) { return joinMonthOf(s) <= month; })
       .filter(function (s) { return activeInMonth(s, month); })
       .map(function (s) { return studentMonth(s, month); })
       .sort(function (a, b) { return a.student.name.localeCompare(b.student.name); });
@@ -324,7 +345,7 @@
     var out = [];
     if (!student || student.archived) return out;
     var start = billingStart();
-    var joinMonth = String(student.joinDate || "").slice(0, 7);
+    var joinMonth = joinMonthOf(student);
     var m = shiftMonth(month, -1);
     var guard = 0;
     while (guard < 12 && m >= start) {
@@ -497,6 +518,7 @@
     paymentsFor: paymentsFor,
     paidAmount: paidAmount,
     studentMonth: studentMonth,
+    joinMonthOf: joinMonthOf,
     monthRows: monthRows,
     monthTotals: monthTotals,
     overdueRows: overdueRows,

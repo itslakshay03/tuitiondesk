@@ -491,6 +491,9 @@
   function modalStudent(state, studentId) {
     var s = studentId ? T.getStudent(studentId) : null;
     var d = s || { name: "", className: "", batch: "", parentName: "", phone: "", joinDate: T.todayISO(), monthlyFee: "" };
+    // The joining month is where billing starts. A student with no date on record
+    // opens with the month their fees actually begin, not an empty field.
+    var joinValue = d.joinDate || (T.joinMonthOf(d) + "-01");
     var body = '<form id="student-form" data-id="' + esc(s ? s.id : "") + '">' +
       '<div class="modal-body">' +
         '<div class="form-grid">' +
@@ -501,7 +504,7 @@
             optionList("f-batch", "batch", d.batch, BATCH_OPTIONS, "No batch", false) + "</div>" +
           '<div class="field"><label for="f-parent">Parent name</label><input class="input" id="f-parent" name="parentName" value="' + esc(d.parentName) + '" placeholder="Parent / guardian" /></div>' +
           '<div class="field" id="f-phone-field"><label for="f-phone">Phone (WhatsApp)</label><input class="input" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" value="' + esc(d.phone) + '" placeholder="10-digit mobile" aria-describedby="f-phone-msg" /><p class="field-msg" id="f-phone-msg" aria-live="polite" hidden></p></div>' +
-          '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(d.joinDate) + '" /></div>' +
+          '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(joinValue) + '" /><p class="field-msg muted small">Fees, dues and history start from this month. Nothing is billed before it.</p></div>' +
           '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="text" inputmode="numeric" autocomplete="off" maxlength="7" pattern="[0-9]*" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
         "</div>" +
         '<p class="small muted">Phone is used only for the WhatsApp reminder link. Nothing is sent automatically.</p>' +
