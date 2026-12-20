@@ -30,6 +30,14 @@
     return fallback || currentMonthKey();
   }
 
+  // Nothing ahead of today: a fee month in the future is not a thing this app
+  // shows or writes.
+  function clampMonth(value, fallback) {
+    var month = normaliseMonth(value, fallback);
+    var now = currentMonthKey();
+    return month > now ? now : month;
+  }
+
   function monthLabel(key, short) {
     var parts = String(key).split("-");
     var m = Number(parts[1]) - 1;
@@ -463,6 +471,7 @@
     currentMonthKey: currentMonthKey,
     isMonthKey: isMonthKey,
     normaliseMonth: normaliseMonth,
+    clampMonth: clampMonth,
     monthLabel: monthLabel,
     shiftMonth: shiftMonth,
     money: money,

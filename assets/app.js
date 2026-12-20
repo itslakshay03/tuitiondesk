@@ -165,7 +165,7 @@
     // A month is only ever a zero-padded "YYYY-MM" key. Anything else that got
     // in (an old picker bug, a restored backup) falls back to this month rather
     // than travelling into a database write.
-    ui.feeMonth = T.normaliseMonth(ui.feeMonth);
+    ui.feeMonth = T.clampMonth(ui.feeMonth);
     var s = { db: db(), ui: ui };
     if (!appEl.querySelector("#sidebar")) {
       appEl.innerHTML = V.shell(s, contentFor(ui.route));
@@ -830,7 +830,7 @@
         break;
 
       case "month-prev": ui.feeMonth = T.shiftMonth(ui.feeMonth, -1); render(); break;
-      case "month-next": ui.feeMonth = T.shiftMonth(ui.feeMonth, 1); render(); break;
+      case "month-next": ui.feeMonth = T.clampMonth(T.shiftMonth(ui.feeMonth, 1)); render(); break;
       case "month-today": ui.feeMonth = T.currentMonthKey(); render(); break;
 
       case "record-payment": ui.modal = { type: "payment", id: id, month: ui.feeMonth }; renderModal(); break;

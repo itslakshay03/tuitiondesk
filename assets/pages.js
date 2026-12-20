@@ -156,14 +156,33 @@
   /* ---------------- fees ---------------- */
 
   function monthPicker(state) {
-    var month = state.ui.feeMonth;
+    var month = T.normaliseMonth(state.ui.feeMonth);
     var parts = month.split("-");
-    var years = [];
     var nowYear = new Date().getFullYear();
-    for (var y = nowYear - 2; y <= nowYear + 1; y++) years.push(y);
+    var nowMonth = new Date().getMonth() + 1;
+    // Years run from the oldest year on record (five back if there is nothing
+    // that old) up to this year. Nothing ahead of today is ever offered.
+    var firstYear = nowYear - 5;
+    var data = state.db || {};
+    (data.students || []).forEach(function (s) {
+      var y = Number(String(s.joinDate || "").slice(0, 4));
+      if (y && y < firstYear) firstYear = y;
+    });
+    (data.payments || []).forEach(function (p) {
+      var y = Number(String(p.month || "").slice(0, 4));
+      if (y && y < firstYear) firstYear = y;
+    });
+    var years = [];
+    for (var y = firstYear; y <= nowYear; y++) years.push(y);
+    // In the current year the month list stops at this month.
+    var lastMonth = Number(parts[0]) === nowYear ? nowMonth : 12;
     var monthOpts = T.MONTH_NAMES.map(function (name, i) {
       var value = parts[0] + "-" + String(i + 1).padStart(2, "0");
-      return '<option value="' + value + '"' + (Number(parts[1]) === i + 1 ? " selected" : "") + ">" + name + "</option>";
+      return { value: value, name: name, n: i + 1 };
+    }).filter(function (m) {
+      return m.n <= lastMonth || m.n === Number(parts[1]);
+    }).map(function (m) {
+      return '<option value="' + m.value + '"' + (Number(parts[1]) === m.n ? " selected" : "") + ">" + m.name + "</option>";
     }).join("");
     var yearOpts = years.map(function (y) {
       return '<option value="' + y + '"' + (Number(parts[0]) === y ? " selected" : "") + ">" + y + "</option>";
