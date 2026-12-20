@@ -48,24 +48,31 @@
     syncPhoneState(form);
   }
 
-  // The phone field is valid when it is empty (a number is optional) or when it
-  // holds exactly ten digits. Anything in between is marked invalid and blocks
-  // the Add / Save button, so a short number can never be submitted.
+  // The WhatsApp number is required and has to be a real Indian mobile number:
+  // ten digits starting 6-9. The field carries its own message, the Add / Save
+  // button stays disabled until it passes, and the form refuses to submit.
+  function phoneProblem(value) {
+    var digits = String(value || "").replace(/\D/g, "");
+    if (!digits) return "Enter the student's WhatsApp number.";
+    if (digits.length !== 10) return "Enter a 10-digit mobile number. " + digits.length + " of 10 digits entered.";
+    if (!/^[6-9]/.test(digits)) return "An Indian mobile number starts with 6, 7, 8 or 9.";
+    if (/^(\d)\1{9}$/.test(digits)) return "That is one digit repeated. Enter the real mobile number.";
+    return "";
+  }
+
   function syncPhoneState(form) {
     if (!form || form.id !== "student-form") return false;
     var phone = form.querySelector("#f-phone");
     if (!phone) return false;
-    var digits = String(phone.value || "").replace(/\D/g, "");
-    var invalid = digits.length > 0 && digits.length !== 10;
+    var problem = phoneProblem(phone.value);
+    var invalid = !!problem;
     var field = document.getElementById("f-phone-field") || phone.parentNode;
     if (field && field.classList) field.classList.toggle("invalid", invalid);
     phone.setAttribute("aria-invalid", invalid ? "true" : "false");
     var msg = document.getElementById("f-phone-msg");
     if (msg) {
       msg.hidden = !invalid;
-      msg.textContent = invalid
-        ? "Enter a 10-digit mobile number. " + digits.length + " of 10 digits entered."
-        : "";
+      msg.textContent = problem;
     }
     var submit = form.querySelector('button[type="submit"]');
     if (submit) submit.disabled = invalid || submit.getAttribute("data-busy") === "1";
@@ -406,7 +413,14 @@
     if (!name) { toast("Please enter the student's name.", "err"); return; }
     if (!className) { toast("Please choose the class.", "err"); return; }
     if (fee <= 0) { toast("Monthly fee should be more than ₹0.", "err"); return; }
-    if (phone && phone.length !== 10) { toast("Phone number should be exactly 10 digits.", "err"); return; }
+    // The number is required, and the message sits on the field rather than in a
+    // toast: the form scrolls to it and stops.
+    if (phoneProblem(phone)) {
+      syncPhoneState(form);
+      var phoneField = form.querySelector("#f-phone");
+      if (phoneField) { try { phoneField.focus(); } catch (e) {} }
+      return;
+    }
 
     var record = {
       name: name,
