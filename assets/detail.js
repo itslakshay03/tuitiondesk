@@ -507,7 +507,6 @@
           '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(joinValue) + '" /><p class="field-msg muted small">Fees, dues and history start from this month. Nothing is billed before it.</p></div>' +
           '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="text" inputmode="numeric" autocomplete="off" maxlength="7" pattern="[0-9]*" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
         "</div>" +
-        '<p class="small muted">Nothing is sent automatically: a reminder opens WhatsApp with the message written, and you press send.</p>' +
       "</div>" +
       '<div class="modal-foot">' +
         '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
