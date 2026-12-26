@@ -81,17 +81,32 @@
 
   /* ---------------- toasts ---------------- */
 
-  function toast(message, kind) {
+  function toast(message, kind, action) {
     var type = kind || "ok";
     var icon = type === "err" ? T.icons.alert : type === "info" ? T.icons.info : T.icons.check;
     var el = document.createElement("div");
     el.className = "toast " + type;
     el.innerHTML = icon + "<div>" + T.esc(message) + "</div>";
+    if (action && action.label && typeof action.onClick === "function") {
+      // A toast that offers one thing back, such as undoing a payment.
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-action";
+      btn.textContent = action.label;
+      btn.addEventListener("click", function () {
+        btn.disabled = true;
+        el.classList.add("leaving");
+        setTimeout(function () { el.remove(); }, 200);
+        action.onClick();
+      });
+      el.appendChild(btn);
+    }
     toastStack.appendChild(el);
+    var life = action ? 7000 : 3400;
     setTimeout(function () {
       el.classList.add("leaving");
       setTimeout(function () { el.remove(); }, 220);
-    }, 3400);
+    }, life);
   }
 
   /* ---------------- rendering ---------------- */
@@ -507,10 +522,28 @@
       if (ui.drawerStudentId === studentId) renderDrawer();
       var after = T.studentMonth(student, month);
       toast(T.money(amount) + " recorded for " + student.name + " · " + T.monthLabel(month) +
-        (after.remaining > 0 ? " (" + T.money(after.remaining) + " still due)" : " (fully paid)"));
+        (after.remaining > 0 ? " (" + T.money(after.remaining) + " still due)" : " (fully paid)"), "ok", {
+        label: "Undo",
+        onClick: function () { undoSinglePayment(saved.id); }
+      });
     } catch (err) {
       button.removeAttribute("data-busy");
       button.disabled = false;
+      toast(errorText(err), "err");
+    }
+  }
+
+  // Undo a one-tap payment. It deletes the record it just made, which is the
+  // same delete the history uses, so nothing is left half-applied.
+  async function undoSinglePayment(paymentId) {
+    try {
+      await TDStore.deletePayment(paymentId);
+      var i = db().payments.findIndex(function (p) { return p.id === paymentId; });
+      if (i !== -1) db().payments.splice(i, 1);
+      render();
+      if (ui.drawerStudentId) renderDrawer();
+      toast("Payment undone.");
+    } catch (err) {
       toast(errorText(err), "err");
     }
   }
@@ -997,21 +1030,34 @@
         });
         break;
 
-      case "remove-demo": {
+      case "purge-data": {
         var removeStudentCount = db().students.length;
         var removePaymentCount = db().payments.length;
         if (!removeStudentCount) break;
         openModal({
-          type: "confirm", kind: "remove-demo", danger: true,
-          title: "Remove demo data?",
-          sub: "This cannot be undone",
-          message: "This permanently removes all " + removeStudentCount + " students and " + removePaymentCount + " payment records from this account. Settings and your login will stay. This cannot be undone.",
-          confirmLabel: "Remove all data"
+          type: "confirm", kind: "purge-data", danger: true,
+          title: "Delete all " + removeStudentCount + " students?",
+          sub: "Not just demo rows: everything on this account",
+          message: "This deletes every student and all " + removePaymentCount + " payment records on this account, whether they came from demo data or you typed them in. Settings and your login stay. You will be asked once more before anything is removed.",
+          confirmLabel: "Continue"
         });
         break;
       }
 
-      case "confirm-remove-demo": {
+      case "confirm-purge-data": {
+        // Second, explicit confirm. Two dialogs, because this is the one button
+        // that can take a teacher's whole register away.
+        openModal({
+          type: "confirm", kind: "confirm-purge-data", danger: true,
+          title: "Delete everything?",
+          sub: "This cannot be undone",
+          message: "Last check. " + db().students.length + " students and " + db().payments.length + " payment records will be permanently deleted from this account. There is no undo and no backup unless you have downloaded one.",
+          confirmLabel: "Yes, delete everything"
+        });
+        break;
+      }
+
+      case "confirm-confirm-purge-data": {
         closeModal();
         toast("Removing student data…", "info");
         try {

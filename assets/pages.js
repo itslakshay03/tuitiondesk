@@ -263,7 +263,7 @@
           '<span class="chip paid">Collected <b>' + T.money(t.collected) + "</b></span>" +
           '<span class="chip partial">Pending <b>' + T.money(t.pending) + "</b></span>" +
           '<span class="chip">Expected <b>' + T.money(t.expected) + "</b></span>" +
-          '<span class="chip unpaid">' + t.unpaid + " unpaid</span>" +
+          '<span class="chip unpaid">' + t.unpaid + " fully unpaid" + (t.partial ? " · " + t.partial + " part paid" : "") + "</span>" +
         "</div>" +
         '<div id="fees-table">' + feesTable(state) + "</div>" +
       "</article>";

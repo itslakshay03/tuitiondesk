@@ -247,7 +247,7 @@
       return '<article class="card card-pad" style="display:grid;gap:12px">' +
         '<div class="row">' +
           '<div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
-          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.className) + " · " + esc(s.batch) + " · " + esc(s.parentName || "Parent") + "</div></div>" +
+          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(joinBits(s.className, s.batch, s.parentName || "Parent")) + "</div></div>" +
           '<div class="right" style="text-align:right"><div style="font-weight:700">' + T.money(totalDue) + "</div>" +
             '<div class="small muted">' + (extra > 0 ? "includes earlier dues" : "this month") + "</div></div>" +
         "</div>" +
@@ -362,10 +362,10 @@
             '<div class="divider"></div>' +
             '<div class="row">' +
               '<button class="btn" type="button" data-action="load-demo"' + (students ? " disabled" : "") + ">" + icons.refresh + "Load demo data</button>" +
-              '<button class="btn btn-danger" type="button" data-action="remove-demo"' + (students ? "" : " disabled") + ">" + icons.trash + "Remove demo data</button>" +
+              '<button class="btn btn-danger" type="button" data-action="purge-data"' + (students ? "" : " disabled") + ">" + icons.trash + "Delete all students and payments</button>" +
             "</div>" +
             '<p class="small muted">' + (students
-              ? "Remove demo data clears all " + students + " students and their payments from this account. Settings and your login stay."
+              ? "Deletes all " + students + " students and their payments from this account, whether they came from demo data or you typed them in. Settings and your login stay. This cannot be undone."
               : "Fills this account with 22 sample students and six months of fees.") + "</p>" +
           "</div>" +
         "</article>" +
@@ -431,7 +431,7 @@
         '<div class="drawer-head">' +
           '<div class="avatar" style="width:44px;height:44px;border-radius:13px;font-size:15px">' + esc(T.initials(s.name)) + "</div>" +
           '<div class="grow"><div style="font-weight:700;font-size:16px">' + esc(s.name) + (s.archived ? ' <span class="badge archived">Archived</span>' : "") + "</div>" +
-            '<div class="small muted">' + esc(s.className) + " · " + esc(s.batch) + " · joined " + esc(T.fmtDate(s.joinDate)) + "</div></div>" +
+            '<div class="small muted">' + esc(joinBits(s.className, s.batch, "joined " + T.fmtDate(s.joinDate))) + "</div></div>" +
           '<button class="btn btn-icon btn-ghost" type="button" data-action="close-drawer" aria-label="Close">' + icons.close + "</button>" +
         "</div>" +
         '<div class="drawer-body">' +
@@ -550,6 +550,19 @@
     return modalShell({ kind: "payment", title: "Record payment", sub: s.name + " · " + T.monthLabel(month), body: body });
   }
 
+  // Joins the parts of a "Class · batch · parent" line without leaving a
+  // dangling separator when a field is empty.
+  function joinBits() {
+    var out = [];
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (v === null || v === undefined) continue;
+      v = String(v).trim();
+      if (v) out.push(v);
+    }
+    return out.join(" · ");
+  }
+
   function receiptMarkup(student, month, forDownload) {
     var row = T.studentMonth(student, month);
     var s = settings();
@@ -559,12 +572,12 @@
       return '<div class="receipt-row"><span>' + esc(T.fmtDate(p.date)) + " · " + esc(p.method) + (p.note ? " · " + esc(p.note) : "") + "</span><strong>" + T.money(p.amount) + "</strong></div>";
     }).join("");
     return '<div class="receipt">' +
-      '<div class="receipt-head"><div><div class="receipt-title">' + esc(s.centreName || "Tuition Centre") + "</div>" +
+      '<div class="receipt-head"><div><div class="receipt-title">' + esc(s.centreName || s.teacherName || "Fee receipt") + "</div>" +
         '<div class="receipt-muted">Fee receipt · ' + esc(no) + "</div></div>" +
         '<div style="text-align:right"><div class="receipt-muted">Date</div><div style="font-weight:650">' + esc(T.fmtDate(last ? last.date : T.todayISO())) + "</div></div></div>" +
       '<div class="receipt-rows">' +
         '<div class="receipt-row"><span>Student</span><strong>' + esc(student.name) + "</strong></div>" +
-        '<div class="receipt-row"><span>Class / batch</span><strong>' + esc(student.className) + " · " + esc(student.batch) + "</strong></div>" +
+        '<div class="receipt-row"><span>Class / batch</span><strong>' + esc(joinBits(student.className, student.batch) || "—") + "</strong></div>" +
         '<div class="receipt-row"><span>Parent</span><strong>' + esc(student.parentName || "—") + "</strong></div>" +
         '<div class="receipt-row"><span>Fee month</span><strong>' + esc(T.monthLabel(month)) + "</strong></div>" +
         '<div class="receipt-row"><span>Monthly fee</span><strong>' + T.money(row.fee) + "</strong></div>" +
@@ -573,7 +586,7 @@
       '<div class="receipt-row receipt-total"><span>Total received</span><strong>' + T.money(row.paid) + "</strong></div>" +
       (row.remaining > 0 ? '<div class="receipt-row" style="margin-top:6px"><span>Balance due</span><strong>' + T.money(row.remaining) + "</strong></div>" : "") +
       '<div class="receipt-foot"><div class="receipt-muted">' + (s.upiId ? "UPI: " + esc(s.upiId) + "<br/>" : "") + "Thank you for your payment.</div>" +
-        '<div class="sign-line">' + esc(s.teacherName || "Teacher") + "</div></div>" +
+        (s.teacherName ? '<div class="sign-line">' + esc(s.teacherName) + "</div>" : "") + "</div>" +
     "</div>";
   }
 

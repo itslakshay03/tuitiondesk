@@ -855,3 +855,12 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
 }
 .qr-preview.big img { max-width: 260px; }
 .qr-preview.is-empty svg { width: 30px; height: 30px; opacity: .55; }
+
+/* Action offered inside a toast, such as Undo on a one-tap payment */
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast-action {
+  margin-left: auto; background: rgba(255,255,255,.16); color: inherit; border: 1px solid rgba(255,255,255,.35);
+  border-radius: 8px; padding: 4px 10px; font: inherit; font-weight: 650; cursor: pointer; white-space: nowrap;
+}
+.toast-action:hover { background: rgba(255,255,255,.28); }
+.toast.ok .toast-action { background: rgba(0,0,0,.10); border-color: rgba(0,0,0,.18); color: inherit; }
