@@ -511,9 +511,7 @@
         "</div>" +
       "</div>" +
       '<div class="modal-foot">' +
-        '<button class="btn btn-ghost" type="button" data-action="' + esc(opts.cancelAction || "close-modal") + '"' +
-          (opts.id ? ' data-id="' + esc(opts.id) + '"' : "") + (opts.month ? ' data-month="' + esc(opts.month) + '"' : "") + ">" +
-          esc(opts.cancelLabel || "Cancel") + "</button>" +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
         '<button class="btn btn-primary" type="submit">' + icons.check + (s ? "Save changes" : "Add student") + "</button>" +
       "</div>" +
     "</form>";
@@ -642,7 +640,9 @@
   function modalConfirm(opts) {
     var body = '<div class="modal-body"><p style="font-size:14px;line-height:1.6">' + esc(opts.message) + "</p></div>" +
       '<div class="modal-foot">' +
-        '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
+        '<button class="btn btn-ghost" type="button" data-action="' + esc(opts.cancelAction || "close-modal") + '"' +
+          (opts.id ? ' data-id="' + esc(opts.id) + '"' : "") + (opts.month ? ' data-month="' + esc(opts.month) + '"' : "") + ">" +
+          esc(opts.cancelLabel || "Cancel") + "</button>" +
         '<button class="btn ' + (opts.danger ? "btn-danger" : "btn-primary") + '" type="button" data-action="confirm-' + esc(opts.kind) + '"' +
           (opts.id ? ' data-id="' + esc(opts.id) + '"' : "") + (opts.month ? ' data-month="' + esc(opts.month) + '"' : "") + ">" +
           esc(opts.confirmLabel || "Confirm") + "</button>" +
