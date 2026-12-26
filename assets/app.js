@@ -281,7 +281,7 @@
       var wrap = document.getElementById("students-table");
       if (wrap) wrap.innerHTML = P.studentsTable({ db: db(), ui: ui });
       var count = document.getElementById("students-count");
-      if (count) count.textContent = countStudents() + " students";
+      if (count) count.textContent = T.plural(countStudents(), "student");
     }
   }
 
@@ -677,7 +677,7 @@
       type: "confirm", kind: "delete-student", id: id, danger: true,
       title: "Delete " + student.name + "?",
       sub: "This also removes their payment history",
-      message: "This removes " + student.name + " and all " + T.paymentsFor(id).length + " payment records permanently. If the student has left tuition, use Archive instead: it stops the billing and keeps the payment history.",
+      message: "This removes " + student.name + " and " + T.plural(T.paymentsFor(id).length, "payment record") + " permanently. If the student has left tuition, use Archive instead: it stops the billing and keeps the payment history.",
       confirmLabel: "Delete student"
     });
   }
@@ -1036,9 +1036,9 @@
         if (!removeStudentCount) break;
         openModal({
           type: "confirm", kind: "purge-data", danger: true,
-          title: "Delete all " + removeStudentCount + " students?",
+          title: "Delete all " + T.plural(removeStudentCount, "student") + "?",
           sub: "Not just demo rows: everything on this account",
-          message: "This deletes every student and all " + removePaymentCount + " payment records on this account, whether they came from demo data or you typed them in. Settings and your login stay. You will be asked once more before anything is removed.",
+          message: "This deletes every student and every payment record on this account (" + removePaymentCount + " right now), whether they came from demo data or you typed them in. Settings and your login stay. You will be asked once more before anything is removed.",
           confirmLabel: "Continue"
         });
         break;
@@ -1051,7 +1051,7 @@
           type: "confirm", kind: "confirm-purge-data", danger: true,
           title: "Delete everything?",
           sub: "This cannot be undone",
-          message: "Last check. " + db().students.length + " students and " + db().payments.length + " payment records will be permanently deleted from this account. There is no undo and no backup unless you have downloaded one.",
+          message: "Last check. " + T.plural(db().students.length, "student") + " and " + T.plural(db().payments.length, "payment record") + " will be permanently deleted from this account. There is no undo and no backup unless you have downloaded one.",
           confirmLabel: "Yes, delete everything"
         });
         break;
@@ -1069,7 +1069,7 @@
           ui.drawerStudentId = null;
           ui.showArchived = false;
           navigate("dashboard");
-          toast("Removed " + removed.students + " students and " + removed.payments + " payment records.");
+          toast("Removed " + T.plural(removed.students, "student") + " and " + T.plural(removed.payments, "payment record") + ".");
         } catch (err) {
           toast(errorText(err), "err");
         }
@@ -1197,7 +1197,7 @@
       var count = document.getElementById("students-count");
       if (count) {
         var shown = wrap ? wrap.querySelectorAll("tbody tr").length : 0;
-        count.textContent = shown + " of " + db().students.length + " students";
+        count.textContent = shown + " of " + T.plural(db().students.length, "student");
       }
     }
   });

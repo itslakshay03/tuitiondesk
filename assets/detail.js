@@ -346,7 +346,7 @@
         "</article>" +
 
         '<article class="card">' +
-          '<div class="card-head"><div><div class="card-title">Data</div><div class="card-sub">' + activeCount + " active" + (archivedCount ? " · " + archivedCount + " archived" : "") + " · " + payments + " payments · " + T.money(collected) + " recorded</div></div></div>" +
+          '<div class="card-head"><div><div class="card-title">Data</div><div class="card-sub">' + activeCount + " active" + (archivedCount ? " · " + archivedCount + " archived" : "") + " · " + T.plural(payments, "payment") + " · " + T.money(collected) + " recorded</div></div></div>" +
           '<div class="card-pad stack">' +
             '<div class="row">' +
               '<button class="btn" type="button" data-action="export-students">' + icons.download + "Students CSV</button>" +
@@ -365,7 +365,7 @@
               '<button class="btn btn-danger" type="button" data-action="purge-data"' + (students ? "" : " disabled") + ">" + icons.trash + "Delete all students and payments</button>" +
             "</div>" +
             '<p class="small muted">' + (students
-              ? "Deletes all " + students + " students and their payments from this account, whether they came from demo data or you typed them in. Settings and your login stay. This cannot be undone."
+              ? "Deletes all " + T.plural(students, "student") + " and their payments from this account, whether they came from demo data or you typed them in. Settings and your login stay. This cannot be undone."
               : "Fills this account with 22 sample students and six months of fees.") + "</p>" +
           "</div>" +
         "</article>" +

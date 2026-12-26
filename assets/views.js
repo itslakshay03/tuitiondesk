@@ -242,7 +242,7 @@
       statCard({
         label: "Pending", icon: "clock", tint: "var(--unpaid-soft)", tone: "var(--unpaid)",
         value: T.money(totals.pending), small: true,
-        foot: '<span class="muted">' + (totals.partial + totals.unpaid) + " students with dues</span>"
+        foot: '<span class="muted">' + T.plural(totals.partial + totals.unpaid, "student") + " with dues</span>"
       }),
       statCard({
         label: "Paid / unpaid students", icon: "check", tint: "var(--paid-soft)", tone: "var(--paid)",
@@ -304,7 +304,7 @@
           '<div class="list">' + recentList + "</div>" +
         "</article>" +
         '<article class="card">' +
-          '<div class="card-head"><div><div class="card-title">Overdue</div><div class="card-sub">' + (overdue.length ? T.money(overdueAmount) + " across " + overdue.length + " students" : "All clear") + "</div></div>" +
+          '<div class="card-head"><div><div class="card-title">Overdue</div><div class="card-sub">' + (overdue.length ? T.money(overdueAmount) + " across " + T.plural(overdue.length, "student") : "All clear") + "</div></div>" +
             '<div class="card-tools"><button class="btn btn-sm btn-ghost" type="button" data-nav="reminders">Remind</button></div></div>' +
           '<div class="list">' + overdueList + "</div>" +
         "</article>" +

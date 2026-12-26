@@ -143,7 +143,7 @@
         "</div>" +
         '<div class="spacer"></div>' +
         '<div class="row" style="justify-content:flex-end;gap:8px">' +
-          '<span class="chip" id="students-count">' + shown + " of " + total + " students</span>" +
+          '<span class="chip" id="students-count">' + shown + " of " + T.plural(total, "student") + "</span>" +
           '<button class="btn btn-sm' + (state.ui.showArchived ? " btn-primary" : "") + '" type="button" data-action="toggle-archived" aria-pressed="' + (state.ui.showArchived ? "true" : "false") + '">' +
             icons.archive + toggleLabel + (archivedCount ? " (" + archivedCount + ")" : "") + "</button>" +
           '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button>" +
@@ -199,6 +199,19 @@
     "</div>";
   }
 
+  // Joins the parts of a "Class · batch" line without leaving a dangling
+  // separator when a field is empty.
+  function joinBits() {
+    var out = [];
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (v === null || v === undefined) continue;
+      v = String(v).trim();
+      if (v) out.push(v);
+    }
+    return out.join(" · ");
+  }
+
   function feesTable(state) {
     var month = state.ui.feeMonth;
     var rows = T.monthRows(month);
@@ -212,7 +225,7 @@
       var earlier = duesTotal(dues);
       return "<tr>" +
         '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
-          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(s.className) + " · " + esc(s.batch) +
+          '<div><div class="person-name">' + esc(s.name) + '</div><div class="person-sub">' + esc(joinBits(s.className, s.batch)) +
           "</div>" + duesChips(dues, month, 3) + "</div></div></td>" +
         '<td data-label="Fee" class="num">' + T.money(r.fee) + "</td>" +
         '<td data-label="Paid" class="num">' + T.money(r.paid) + "</td>" +

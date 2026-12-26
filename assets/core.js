@@ -60,6 +60,12 @@
     return "₹" + text;
   }
 
+  // "1 student" / "3 students": keeps counts grammatical in customer-facing copy.
+  function plural(count, singular, pluralForm) {
+    var n = Number(count) || 0;
+    return n + " " + (Math.abs(n) === 1 ? singular : (pluralForm || singular + "s"));
+  }
+
   function moneyShort(amount) {
     var n = Number(amount) || 0;
     if (Math.abs(n) >= 10000000) return "₹" + (n / 10000000).toFixed(n % 10000000 === 0 ? 0 : 1) + "Cr";
@@ -496,6 +502,7 @@
     monthLabel: monthLabel,
     shiftMonth: shiftMonth,
     money: money,
+    plural: plural,
     moneyShort: moneyShort,
     fmtDate: fmtDate,
     fmtDateShort: fmtDateShort,
