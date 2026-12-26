@@ -72,7 +72,9 @@
   function remindControl(student, amount, month, earlier, opts) {
     var o = opts || {};
     var cls = "btn btn-wa" + (o.small ? " btn-sm" : "");
-    var attrs = (o.action ? ' data-action="' + esc(o.action) + '" data-id="' + esc(o.id || student.id) + '"' : "") + (o.title ? ' title="' + esc(o.title) + '"' : "") + (o.ariaLabel ? ' aria-label="' + esc(o.ariaLabel) + '"' : "");
+    var attrs = (o.action ? ' data-action="' + esc(o.action) + '" data-id="' + esc(o.id || student.id) + '"' : ' data-id="' + esc(student.id) + '"') +
+      ' data-remind="1" data-month="' + esc(month) + '" data-amount="' + esc(String(amount)) + '"' +
+      (o.title ? ' title="' + esc(o.title) + '"' : "") + (o.ariaLabel ? ' aria-label="' + esc(o.ariaLabel) + '"' : "");
     var inner = icons.whatsapp + (o.label ? " " + o.label : "");
     if (!hasWhatsAppNumber(student)) {
       return '<button class="' + cls + '" type="button" data-action="remind-student" data-id="' + esc(student.id) + '"' + attrs + ">" + inner + "</button>";
@@ -509,7 +511,9 @@
         "</div>" +
       "</div>" +
       '<div class="modal-foot">' +
-        '<button class="btn btn-ghost" type="button" data-action="close-modal">Cancel</button>' +
+        '<button class="btn btn-ghost" type="button" data-action="' + esc(opts.cancelAction || "close-modal") + '"' +
+          (opts.id ? ' data-id="' + esc(opts.id) + '"' : "") + (opts.month ? ' data-month="' + esc(opts.month) + '"' : "") + ">" +
+          esc(opts.cancelLabel || "Cancel") + "</button>" +
         '<button class="btn btn-primary" type="submit">' + icons.check + (s ? "Save changes" : "Add student") + "</button>" +
       "</div>" +
     "</form>";
