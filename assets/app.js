@@ -218,7 +218,7 @@
     if (!ui.modal) { modalRoot.innerHTML = ""; syncScrollLock(); return; }
     var html = "";
     if (ui.modal.type === "student") html = D.modalStudent({ db: db(), ui: ui }, ui.modal.id);
-    else if (ui.modal.type === "payment") html = D.modalPayment({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth);
+    else if (ui.modal.type === "payment") html = D.modalPayment({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth, ui.modal.preset);
     else if (ui.modal.type === "receipt") html = D.modalReceipt({ db: db(), ui: ui }, ui.modal.id, ui.modal.month || ui.feeMonth);
     else if (ui.modal.type === "confirm") html = D.modalConfirm(ui.modal);
     else if (ui.modal.type === "privacy") html = D.modalPrivacy();
@@ -469,6 +469,54 @@
     }
   }
 
+  /* ---------------- payments: optimistic, then reconciled ----------------
+   * A teacher who taps "record" expects the numbers to move on that tap, not a
+   * second later. Every payment is written into the local list first and the
+   * screen is drawn from it, then the server is asked. If the server refuses,
+   * the record comes straight back out, the screen is drawn again and the
+   * failure is said out loud - a payment is never left showing that did not save.
+   */
+  var tempSeq = 0;
+
+  function optimisticAddPayment(payment) {
+    var temp = {
+      id: "temp-" + Date.now() + "-" + (++tempSeq),
+      studentId: payment.studentId,
+      month: payment.month,
+      amount: Math.max(1, Math.round(Number(payment.amount) || 0)),
+      date: payment.date || T.todayISO(),
+      method: payment.method || "Cash",
+      note: payment.note || "",
+      pending: true
+    };
+    db().payments.push(temp);
+    return temp;
+  }
+
+  function dropTempPayment(temp) {
+    var list = db().payments;
+    var i = list.indexOf(temp);
+    if (i > -1) list.splice(i, 1);
+  }
+
+  // The server's record replaces the placeholder: its id, and whatever it
+  // decided to store, so the screen ends up showing what was actually saved.
+  function settleTempPayment(temp, saved) {
+    if (!saved || !saved.id) { dropTempPayment(temp); return false; }
+    temp.id = saved.id;
+    temp.amount = saved.amount;
+    temp.date = saved.date;
+    temp.method = saved.method;
+    temp.note = saved.note;
+    delete temp.pending;
+    return true;
+  }
+
+  function drawAfterPayment(studentId) {
+    render();
+    if (studentId && ui.drawerStudentId === studentId) renderDrawer();
+  }
+
   async function savePayment(form) {
     var studentId = form.getAttribute("data-id");
     var month = T.normaliseMonth(form.getAttribute("data-month") || ui.feeMonth);
@@ -482,20 +530,24 @@
 
     if (amount <= 0) { toast("Enter the amount received.", "err"); return; }
 
-    busy(form, "Saving…");
+    var entry = { studentId: studentId, month: month, amount: amount, date: date, method: method, note: note };
+    var temp = optimisticAddPayment(entry);
+    closeModal();
+    drawAfterPayment(studentId);
     try {
-      var saved = await TDStore.addPayment({
-        studentId: studentId, month: month, amount: amount, date: date, method: method, note: note
-      });
-      db().payments.push(saved);
-      closeModal();
-      render();
+      var saved = await TDStore.addPayment(entry);
+      settleTempPayment(temp, saved);
+      drawAfterPayment(studentId);
       var row = T.studentMonth(student, month);
       toast("₹" + amount.toLocaleString("en-IN") + " recorded for " + student.name + " · " + T.monthLabel(month) +
         (row.remaining > 0 ? " (₹" + row.remaining.toLocaleString("en-IN") + " still due)" : " (fully paid)"));
     } catch (err) {
-      busy(form, "");
-      toast(errorText(err), "err");
+      dropTempPayment(temp);
+      drawAfterPayment(studentId);
+      toast("Payment not saved. " + errorText(err) + " " + student.name + "'s balance is back where it was.", "err");
+      // Hand the form back with the same values, so nothing has to be retyped.
+      ui.modal = { type: "payment", id: studentId, month: month, preset: entry };
+      renderModal();
     }
   }
 
@@ -511,15 +563,13 @@
     var row = T.studentMonth(student, month);
     if (row.remaining <= 0) { render(); return; }
     var amount = row.remaining;
-    button.setAttribute("data-busy", "1");
-    button.disabled = true;
+    var entry = { studentId: studentId, month: month, amount: amount, date: T.todayISO(), method: "UPI", note: "" };
+    var temp = optimisticAddPayment(entry);
+    drawAfterPayment(studentId);
     try {
-      var saved = await TDStore.addPayment({
-        studentId: studentId, month: month, amount: amount, date: T.todayISO(), method: "UPI", note: ""
-      });
-      db().payments.push(saved);
-      render();
-      if (ui.drawerStudentId === studentId) renderDrawer();
+      var saved = await TDStore.addPayment(entry);
+      settleTempPayment(temp, saved);
+      drawAfterPayment(studentId);
       var after = T.studentMonth(student, month);
       toast(T.money(amount) + " recorded for " + student.name + " · " + T.monthLabel(month) +
         (after.remaining > 0 ? " (" + T.money(after.remaining) + " still due)" : " (fully paid)"), "ok", {
@@ -527,9 +577,9 @@
         onClick: function () { undoSinglePayment(saved.id); }
       });
     } catch (err) {
-      button.removeAttribute("data-busy");
-      button.disabled = false;
-      toast(errorText(err), "err");
+      dropTempPayment(temp);
+      drawAfterPayment(studentId);
+      toast("Payment not saved. " + errorText(err) + " " + student.name + "'s balance is back where it was.", "err");
     }
   }
 
@@ -573,22 +623,24 @@
     var row = T.studentMonth(student, month);
     if (row.remaining <= 0) { closeModal(); render(); return; }
     var amount = row.remaining;
+    var entry = { studentId: studentId, month: month, amount: amount, date: T.todayISO(), method: "UPI", note: "" };
+    var temp = optimisticAddPayment(entry);
+    pendingRemind = null;
+    closeModal();
+    drawAfterPayment(studentId);
     try {
-      var saved = await TDStore.addPayment({
-        studentId: studentId, month: month, amount: amount, date: T.todayISO(), method: "UPI", note: ""
-      });
-      db().payments.push(saved);
+      var saved = await TDStore.addPayment(entry);
+      settleTempPayment(temp, saved);
       D.markBulkSent(month, studentId, true);
-      pendingRemind = null;
-      closeModal();
-      render();
-      if (ui.drawerStudentId === studentId) renderDrawer();
+      drawAfterPayment(studentId);
       toast(T.money(amount) + " recorded for " + student.name + " · " + T.monthLabel(month) + ". Reminder skipped.", "ok", {
         label: "Undo",
         onClick: function () { undoSinglePayment(saved.id); }
       });
     } catch (err) {
-      toast(errorText(err), "err");
+      dropTempPayment(temp);
+      drawAfterPayment(studentId);
+      toast("Payment not saved. " + errorText(err) + " " + student.name + "'s balance is back where it was, and the reminder was not skipped.", "err");
     }
   }
 
@@ -614,15 +666,21 @@
   // Undo a one-tap payment. It deletes the record it just made, which is the
   // same delete the history uses, so nothing is left half-applied.
   async function undoSinglePayment(paymentId) {
+    var list = db().payments;
+    var i = list.findIndex(function (p) { return p.id === paymentId; });
+    if (i === -1) return;
+    var removed = list.splice(i, 1)[0];
+    render();
+    if (ui.drawerStudentId) renderDrawer();
     try {
       await TDStore.deletePayment(paymentId);
-      var i = db().payments.findIndex(function (p) { return p.id === paymentId; });
-      if (i !== -1) db().payments.splice(i, 1);
-      render();
-      if (ui.drawerStudentId) renderDrawer();
       toast("Payment undone.");
     } catch (err) {
-      toast(errorText(err), "err");
+      // It is still on the server, so it goes back on the screen where it was.
+      list.splice(Math.min(i, list.length), 0, removed);
+      render();
+      if (ui.drawerStudentId) renderDrawer();
+      toast("Could not undo: " + errorText(err) + " The payment is still recorded.", "err");
     }
   }
 
@@ -927,13 +985,24 @@
       case "confirm-archive-student": {
         var archiveId = id;
         var archiving = T.getStudent(archiveId);
+        var archIndex = db().students.findIndex(function (s) { return s.id === archiveId; });
+        var archBefore = archIndex > -1 ? db().students[archIndex] : null;
         closeModal();
+        if (archBefore) {
+          db().students[archIndex] = Object.assign({}, archBefore, { archived: true, archivedAt: new Date().toISOString() });
+        }
+        render();
+        if (ui.drawerStudentId === archiveId) renderDrawer();
         try {
           var archivedRow = await TDStore.setArchived(archiveId, true);
-          var archIndex = db().students.findIndex(function (s) { return s.id === archiveId; });
-          if (archIndex > -1) db().students[archIndex] = archivedRow;
+          var archIndex2 = db().students.findIndex(function (s) { return s.id === archiveId; });
+          if (archIndex2 > -1) db().students[archIndex2] = archivedRow;
         } catch (err) {
-          toast(errorText(err), "err");
+          var archIndex3 = db().students.findIndex(function (s) { return s.id === archiveId; });
+          if (archIndex3 > -1 && archBefore) db().students[archIndex3] = archBefore;
+          render();
+          if (ui.drawerStudentId === archiveId) renderDrawer();
+          toast("Not archived: " + errorText(err) + " " + (archiving ? archiving.name : "The student") + " is still active.", "err");
           break;
         }
         render();
@@ -945,12 +1014,23 @@
       case "restore-student": {
         var restoreId = id;
         var restoring = T.getStudent(restoreId);
+        var restoreIndex = db().students.findIndex(function (s) { return s.id === restoreId; });
+        var restoreBefore = restoreIndex > -1 ? db().students[restoreIndex] : null;
+        if (restoreBefore) {
+          db().students[restoreIndex] = Object.assign({}, restoreBefore, { archived: false, archivedAt: null });
+        }
+        render();
+        if (ui.drawerStudentId === restoreId) renderDrawer();
         try {
           var restoredRow = await TDStore.setArchived(restoreId, false);
-          var restoreIndex = db().students.findIndex(function (s) { return s.id === restoreId; });
-          if (restoreIndex > -1) db().students[restoreIndex] = restoredRow;
+          var restoreIndex2 = db().students.findIndex(function (s) { return s.id === restoreId; });
+          if (restoreIndex2 > -1) db().students[restoreIndex2] = restoredRow;
         } catch (err) {
-          toast(errorText(err), "err");
+          var restoreIndex3 = db().students.findIndex(function (s) { return s.id === restoreId; });
+          if (restoreIndex3 > -1 && restoreBefore) db().students[restoreIndex3] = restoreBefore;
+          render();
+          if (ui.drawerStudentId === restoreId) renderDrawer();
+          toast("Not restored: " + errorText(err) + " " + (restoring ? restoring.name : "The student") + " is still archived.", "err");
           break;
         }
         render();
@@ -1100,15 +1180,19 @@
       }
 
       case "confirm-delete-payment": {
+        var delId = id;
+        var delList = db().payments;
+        var delIndex = delList.findIndex(function (p) { return p.id === delId; });
+        var delRemoved = delIndex > -1 ? delList.splice(delIndex, 1)[0] : null;
+        closeModal(); render();
         try {
-          await TDStore.deletePayment(id);
+          await TDStore.deletePayment(delId);
         } catch (err) {
-          closeModal();
-          toast(errorText(err), "err");
+          if (delRemoved) db().payments.splice(Math.min(delIndex, db().payments.length), 0, delRemoved);
+          render();
+          toast("Payment not deleted: " + errorText(err) + " It is still recorded.", "err");
           break;
         }
-        db().payments = db().payments.filter(function (p) { return p.id !== id; });
-        closeModal(); render();
         toast("Payment deleted.");
         break;
       }

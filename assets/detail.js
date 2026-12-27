@@ -393,6 +393,14 @@
 
     var all = T.paymentsFor(s.id).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     var entries = all.length ? all.map(function (p) {
+      if (p.pending) {
+        // Shown the moment it is tapped, while the server is still being asked.
+        return '<div class="list-row">' +
+          '<div class="grow"><div class="person-name">' + T.money(p.amount) + " · " + esc(p.method) + "</div>" +
+          '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(T.monthLabel(p.month)) + "</div></div>" +
+          '<span class="small muted">Saving…</span>' +
+        "</div>";
+      }
       return '<div class="list-row">' +
         '<div class="grow"><div class="person-name">' + T.money(p.amount) + " · " + esc(p.method) + "</div>" +
         '<div class="when">' + esc(T.fmtDate(p.date)) + " · " + esc(T.monthLabel(p.month)) + (p.note ? " · " + esc(p.note) : "") + "</div></div>" +
@@ -518,10 +526,12 @@
     return modalShell({ kind: "student", title: s ? "Edit student" : "Add student", sub: s ? s.name : "New admission details", body: body });
   }
 
-  function modalPayment(state, studentId, month) {
+  function modalPayment(state, studentId, month, preset) {
     var s = T.getStudent(studentId);
     if (!s) return "";
     var row = T.studentMonth(s, month);
+    // Handed back after a failed save, so the teacher does not retype anything.
+    var pre = preset || {};
     var body = '<form id="payment-form" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' +
       '<div class="modal-body">' +
         '<div class="row" style="justify-content:space-between;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">' +
@@ -530,12 +540,12 @@
           '<div style="text-align:right"><div class="small muted">Remaining</div><div style="font-weight:700;color:var(--unpaid)">' + T.money(row.remaining) + "</div></div>" +
         "</div>" +
         '<div class="form-grid">' +
-          '<div class="field"><label for="p-amount">Amount received (₹) *</label><input class="input" id="p-amount" name="amount" type="number" min="1" step="1" required value="' + (row.remaining || "") + '" /></div>' +
-          '<div class="field"><label for="p-date">Payment date</label><input class="input" id="p-date" name="date" type="date" value="' + T.todayISO() + '" /></div>' +
+          '<div class="field"><label for="p-amount">Amount received (₹) *</label><input class="input" id="p-amount" name="amount" type="number" min="1" step="1" required value="' + (pre.amount !== undefined ? esc(pre.amount) : (row.remaining || "")) + '" /></div>' +
+          '<div class="field"><label for="p-date">Payment date</label><input class="input" id="p-date" name="date" type="date" value="' + (pre.date ? esc(pre.date) : T.todayISO()) + '" /></div>' +
           '<div class="field"><label for="p-method">Method</label><select class="select" id="p-method" name="method">' +
-            ["UPI", "Cash", "Bank Transfer", "Card", "Cheque"].map(function (m) { return "<option>" + m + "</option>"; }).join("") +
+            ["UPI", "Cash", "Bank Transfer", "Card", "Cheque"].map(function (m) { return "<option" + (pre.method === m ? " selected" : "") + ">" + m + "</option>"; }).join("") +
           "</select></div>" +
-          '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" /></div>' +
+          '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" value="' + esc(pre.note || "") + '" /></div>' +
         "</div>" +
         '<div class="row">' +
           '<button class="btn btn-sm" type="button" data-action="fill-full" data-amount="' + row.remaining + '">Full remaining</button>' +
