@@ -459,7 +459,10 @@
               ? '<button class="btn" type="button" data-action="restore-student" data-id="' + esc(s.id) + '">' + icons.refresh + "Restore</button>"
               : (current.remaining > 0
                   ? remindControl(s, dueNow, month, overdue ? overdue.amount : 0, { label: "Remind" })
-                  : '<button class="btn" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "Record payment</button>") +
+                  : (current.paid > 0
+                      ? '<button class="btn" type="button" data-action="receipt" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.receipt + "Receipt</button>"
+                      : "") +
+                    '<button class="link-btn" type="button" data-action="record-payment" data-id="' + esc(s.id) + '" title="Money paid ahead for next month">Advance</button>') +
                 '<button class="btn" type="button" data-action="archive-student" data-id="' + esc(s.id) + '">' + icons.archive + "Archive</button>") +
             '<button class="btn" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "Edit</button>" +
           "</div>" +
@@ -541,12 +544,17 @@
         "</div>" +
         '<div class="form-grid">' +
           '<div class="field"><label for="p-amount">Amount received (₹) *</label><input class="input" id="p-amount" name="amount" type="number" min="1" step="1" required value="' + (pre.amount !== undefined ? esc(pre.amount) : (row.remaining || "")) + '" /></div>' +
-          '<div class="field"><label for="p-date">Payment date</label><input class="input" id="p-date" name="date" type="date" value="' + (pre.date ? esc(pre.date) : T.todayISO()) + '" /></div>' +
           '<div class="field"><label for="p-method">Method</label><select class="select" id="p-method" name="method">' +
             ["UPI", "Cash", "Bank Transfer", "Card", "Cheque"].map(function (m) { return "<option" + (pre.method === m ? " selected" : "") + ">" + m + "</option>"; }).join("") +
           "</select></div>" +
-          '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" value="' + esc(pre.note || "") + '" /></div>' +
         "</div>" +
+        '<details class="more-options">' +
+          '<summary>More options</summary>' +
+          '<div class="form-grid">' +
+            '<div class="field"><label for="p-date">Payment date</label><input class="input" id="p-date" name="date" type="date" value="' + (pre.date ? esc(pre.date) : T.todayISO()) + '" /></div>' +
+            '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" value="' + esc(pre.note || "") + '" /></div>' +
+          "</div>" +
+        "</details>" +
         '<div class="row">' +
           '<button class="btn btn-sm" type="button" data-action="fill-full" data-amount="' + row.remaining + '">Full remaining</button>' +
           '<button class="btn btn-sm" type="button" data-action="fill-half" data-amount="' + Math.round(row.remaining / 2) + '">Half</button>' +

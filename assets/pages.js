@@ -238,8 +238,14 @@
                 icons.check + "<span>" + T.money(r.remaining) + " received</span></button>" +
               '<button class="btn btn-sm btn-label" type="button" data-action="record-payment" data-id="' + esc(s.id) + '" title="Different amount, another method, or an earlier date">' +
                 "<span>Other amount</span></button>"
-            : '<button class="btn btn-sm" type="button" data-action="record-payment" data-id="' + esc(s.id) + '">' + icons.plus + "<span>Payment</span></button>") +
-          (r.paid > 0
+            : // Nothing is due for this month: there is nothing to record, so no
+              // payment form. The receipt is the useful action, and "Advance" is
+              // there for the rare parent who has paid ahead.
+              (r.paid > 0
+                ? '<button class="btn btn-sm btn-primary" type="button" data-action="receipt" data-id="' + esc(s.id) + '">' + icons.receipt + "<span>Receipt</span></button>"
+                : "") +
+              '<button class="link-btn" type="button" data-action="record-payment" data-id="' + esc(s.id) + '" title="Money paid ahead for next month">Advance</button>') +
+          (r.paid > 0 && r.remaining > 0
             ? '<button class="btn btn-sm" type="button" data-action="receipt" data-id="' + esc(s.id) + '">' + icons.receipt + "<span>Receipt</span></button>"
             : "") +
           (r.remaining > 0

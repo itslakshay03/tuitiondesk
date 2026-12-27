@@ -735,6 +735,17 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
 }
 .link-btn:hover { text-decoration: underline; }
 
+/* The two fields most payments never touch, folded away so the form stays short. */
+.more-options { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.more-options > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px;
+  font-size: 12.5px; font-weight: 600; color: var(--accent-text);
+}
+.more-options > summary::-webkit-details-marker { display: none; }
+.more-options > summary::before { content: "\25B8"; font-size: 10px; line-height: 1; }
+.more-options[open] > summary::before { content: "\25BE"; }
+.more-options[open] > summary { margin-bottom: 10px; }
+
 .auth-foot { font-size: 11.5px; color: var(--muted-2); line-height: 1.5; margin: 18px 0 0; }
 
 /* ---------------- first run ---------------- */
