@@ -555,11 +555,9 @@
             '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" value="' + esc(pre.note || "") + '" /></div>' +
           "</div>" +
         "</details>" +
-        '<div class="row">' +
-          '<button class="btn btn-sm" type="button" data-action="fill-full" data-amount="' + row.remaining + '">Full remaining</button>' +
-          '<button class="btn btn-sm" type="button" data-action="fill-half" data-amount="' + Math.round(row.remaining / 2) + '">Half</button>' +
-          (row.status !== "unpaid" ? '<span class="small muted">This will be added to the existing ' + T.money(row.paid) + ".</span>" : "") +
-        "</div>" +
+        (row.status !== "unpaid"
+          ? '<p class="small muted" style="margin:0">This will be added to the existing ' + T.money(row.paid) + ".</p>"
+          : "") +
         (row.remaining <= 0 ? '<div class="banner info">' + icons.info + '<div class="grow">This month is already fully paid. Adding more will record an advance.</div></div>' : "") +
       "</div>" +
       '<div class="modal-foot">' +

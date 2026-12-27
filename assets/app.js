@@ -1073,12 +1073,6 @@
 
       case "delete-payment": deletePayment(id); break;
 
-      case "fill-full": case "fill-half": {
-        var amountInput = document.getElementById("p-amount");
-        if (amountInput) { amountInput.value = el.getAttribute("data-amount"); amountInput.focus(); }
-        break;
-      }
-
       case "print-receipt": window.print(); break;
       case "download-receipt": {
         var s2 = T.getStudent(id);
