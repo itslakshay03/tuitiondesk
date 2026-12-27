@@ -583,84 +583,21 @@
     }
   }
 
-  // "Has this come in yet?" asked at the moment a reminder is about to leave.
-  // The link that was clicked is remembered so "Not yet" can carry on with it.
-  var pendingRemind = null;
-
-  function askIfPaid(link) {
-    var studentId = link.getAttribute("data-id");
+  // A reminder is one tap into WhatsApp. Nothing is asked before it: a
+  // question in front of the send is a question in the way of the only thing
+  // this button exists to do. The one thing still checked is that something is
+  // owed - a row drawn before a payment was recorded can still be on screen,
+  // and chasing a parent who has paid is the worst thing this tool can do.
+  function stillOwed(link) {
+    var student = T.getStudent(link.getAttribute("data-id"));
+    if (!student) return false;
     var month = T.normaliseMonth(link.getAttribute("data-month") || ui.feeMonth);
-    var student = T.getStudent(studentId);
-    if (!student) return;
     var row = T.studentMonth(student, month);
-    if (row.remaining <= 0) {
-      // Nothing left to chase for this month: do not send a reminder at all.
-      render();
-      toast(student.name + " is already fully paid for " + T.monthLabel(month) + ".", "info");
-      return;
-    }
-    pendingRemind = link;
-    var bulk = link.getAttribute("data-action") === "bulk-send";
-    openModal({
-      type: "confirm", kind: "remind-paid", id: studentId, month: month,
-      title: "Has " + student.name + "'s " + T.money(row.remaining) + " come in?",
-      sub: T.monthLabel(month) + (bulk ? " · part of Send all" : " · before the reminder goes"),
-      message: "If the money has arrived, record it now and skip the reminder for " + student.name +
-        ". If it has not, WhatsApp opens with the message ready to send.",
-      confirmLabel: "Yes, it came in",
-      cancelLabel: "Not yet",
-      cancelAction: "remind-not-yet"
-    });
-  }
-
-  // "Yes, it came in": record the full remaining amount for the month, today,
-  // by UPI - the same record the one-tap payment makes - and leave this parent
-  // out of the reminder queue.
-  async function remindPaid(studentId, month) {
-    var student = T.getStudent(studentId);
-    if (!student) { closeModal(); return; }
-    month = T.normaliseMonth(month || ui.feeMonth);
-    var row = T.studentMonth(student, month);
-    if (row.remaining <= 0) { closeModal(); render(); return; }
-    var amount = row.remaining;
-    var entry = { studentId: studentId, month: month, amount: amount, date: T.todayISO(), method: "UPI", note: "" };
-    var temp = optimisticAddPayment(entry);
-    pendingRemind = null;
-    closeModal();
-    drawAfterPayment(studentId);
-    try {
-      var saved = await TDStore.addPayment(entry);
-      settleTempPayment(temp, saved);
-      D.markBulkSent(month, studentId, true);
-      drawAfterPayment(studentId);
-      toast(T.money(amount) + " recorded for " + student.name + " · " + T.monthLabel(month) + ". Reminder skipped.", "ok", {
-        label: "Undo",
-        onClick: function () { undoSinglePayment(saved.id); }
-      });
-    } catch (err) {
-      dropTempPayment(temp);
-      drawAfterPayment(studentId);
-      toast("Payment not saved. " + errorText(err) + " " + student.name + "'s balance is back where it was, and the reminder was not skipped.", "err");
-    }
-  }
-
-  // "Not yet": send the reminder exactly as before, by letting the link do what
-  // it would have done if we had never interrupted it.
-  function remindNotYet(studentId, month) {
-    var link = pendingRemind;
-    pendingRemind = null;
-    closeModal();
-    if (!link) return;
-    link.setAttribute("data-remind-ok", "1");
-    if (document.contains(link)) {
-      link.click();
-      return;
-    }
-    // The page re-rendered under us: fall back to the same handoff the link makes.
-    var app = link.getAttribute("data-wa-fallback");
-    if (app) { window.location.href = app; return; }
-    var href = link.getAttribute("href");
-    if (href) window.open(href, "_blank", "noopener");
+    var earlier = T.overdueByStudent(month).find(function (o) { return o.student.id === student.id; });
+    if (row.remaining > 0 || earlier) return true;
+    render();
+    toast(student.name + " is already fully paid for " + T.monthLabel(month) + ".", "info");
+    return false;
   }
 
   // Undo a one-tap payment. It deletes the record it just made, which is the
@@ -942,15 +879,11 @@
       }, 2000);
     }
 
-    // Before a reminder goes out, ask whether that money has already arrived.
-    // The app cannot see a UPI transfer, and chasing a parent who has paid is
-    // the worst thing this tool can do to a relationship. "Not yet" continues
-    // to the WhatsApp link exactly as before; "Yes" records the payment and
-    // leaves that parent out of this month's chasing.
+    // Straight into WhatsApp, with the message already written. The only thing
+    // that can stop the tap is having nothing left to chase (see stillOwed).
     var remindLink = event.target.closest("a[data-remind]");
-    if (remindLink && remindLink.getAttribute("data-remind-ok") !== "1") {
+    if (remindLink && !stillOwed(remindLink)) {
       event.preventDefault();
-      askIfPaid(remindLink);
       return;
     }
 
@@ -1111,9 +1044,6 @@
       // Bulk reminders: the link is D.remindControl, so the browser makes the
       // WhatsApp handoff itself. All we do here is remember that this parent has
       // been opened, so the page comes back showing the next one.
-      case "confirm-remind-paid": remindPaid(id, month); break;
-      case "remind-not-yet": remindNotYet(id, month); break;
-
       case "bulk-send": {
         var bulkStudent = T.getStudent(id);
         if (!bulkStudent) break;

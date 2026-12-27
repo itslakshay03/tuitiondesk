@@ -264,7 +264,7 @@
     }).join("") : '<div class="empty">' + icons.check + "<strong>Everyone is up to date</strong><p>No pending fees for " + esc(T.monthLabel(month)) + ". Nothing to remind.</p></div>";
 
     return '<div class="banner info">' + icons.info +
-        '<div class="grow">Reminders open WhatsApp with the message already written. You choose the contact and press send — TuitionDesk never messages anyone by itself.</div>' +
+        '<div class="grow">Reminders open WhatsApp with the message already written, in one tap. You choose the contact and press send — TuitionDesk never messages anyone by itself. If a fee has already come in, record it from the row and that parent drops off this list.</div>' +
       "</div>" +
       bulkMarkup(bulk, month) +
       '<div class="section-head"><h2>Pending for ' + esc(T.monthLabel(month)) + "</h2><span class=\"muted\">" + rows.length + " student" + (rows.length === 1 ? "" : "s") + "</span></div>" +
