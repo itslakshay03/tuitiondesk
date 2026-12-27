@@ -37,9 +37,7 @@
 
     return '<aside class="sidebar" id="sidebar" aria-label="Main navigation">' +
       '<div class="brand">' +
-        '<div class="brand-mark">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M6 7h12"/><path d="M6 12h8"/><path d="M6 17h10"/></svg>' +
-        "</div>" +
+        '<div class="brand-mark">' + icons.brand + "</div>" +
         '<div><div class="brand-name">TuitionDesk</div><div class="brand-sub">Fee manager</div></div>' +
       "</div>" +
       '<nav class="nav">' +

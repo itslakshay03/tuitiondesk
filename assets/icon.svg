@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" role="img" aria-label="TuitionDesk">
+  <rect width="64" height="64" fill="#17181a"/>
+  <g fill="#f7f6f3" transform="translate(-0.8,0) translate(32,32) scale(0.84) translate(-32,-32)">
+    <rect x="11.6" y="19.2" width="18.4" height="5.4" rx="1.8"/>
+    <rect x="18.1" y="19.2" width="5.4" height="25.6" rx="1.8"/>
+    <rect x="35.6" y="19.2" width="5.4" height="25.6" rx="1.8"/>
+    <path fill-rule="evenodd" d="M41 19.2 H45.4 A9.6 12.8 0 0 1 45.4 44.8 H41 Z M41 24.8 H45.4 A5.4 7.2 0 0 1 45.4 39.2 H41 Z"/>
+  </g>
+</svg>

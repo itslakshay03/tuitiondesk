@@ -486,7 +486,18 @@
     copy: svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
     history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/>'),
     archive: svg('<rect x="3" y="4" width="18" height="4" rx="1.4"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'),
-    eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>')
+    eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
+    // The TD monogram: an ink tile with off-white letterforms. Colours come from
+    // CSS variables so the tile flips to off-white on dark instead of turning
+    // into a white blob. Drawn as geometry, not text, so it stays sharp.
+    brand: '<svg viewBox="0 0 64 64" role="img" aria-label="TuitionDesk" focusable="false">' +
+      '<rect width="64" height="64" rx="14" fill="var(--mark-tile)" stroke="var(--mark-edge)" stroke-width="1.6"/>' +
+      '<g fill="var(--mark-letter)" transform="translate(-0.8,0)">' +
+        '<rect x="11.6" y="19.2" width="18.4" height="5.4" rx="1.8"/>' +
+        '<rect x="18.1" y="19.2" width="5.4" height="25.6" rx="1.8"/>' +
+        '<rect x="35.6" y="19.2" width="5.4" height="25.6" rx="1.8"/>' +
+        '<path fill-rule="evenodd" d="M41 19.2 H45.4 A9.6 12.8 0 0 1 45.4 44.8 H41 Z M41 24.8 H45.4 A5.4 7.2 0 0 1 45.4 39.2 H41 Z"/>' +
+      "</g></svg>"
   };
 
   /* ---------------- expose ---------------- */

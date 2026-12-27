@@ -13,9 +13,7 @@
   var errorText = "";
 
   function mark() {
-    return '<div class="auth-mark" aria-hidden="true">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">' +
-        '<path d="M6 7h12"/><path d="M6 12h8"/><path d="M6 17h10"/></svg></div>';
+    return '<div class="auth-mark" aria-hidden="true">' + window.TD.icons.brand + "</div>";
   }
 
   function shell(inner) {
