@@ -1,0 +1,42 @@
+# Security regression checks.
+#
+# Runs tests/security.js on every push and pull request. The suite loads the
+# app's own files in a fake browser and replays the attacks that were fixed on
+# 2026-12-28, plus a few static guarantees about the page:
+#
+#   - a CSV export cannot hand a spreadsheet a live formula
+#   - a URL cannot sign anyone in, and a password-reset link cannot replace a
+#     session that belongs to another account, or touch localStorage before the
+#     new password is saved
+#   - the page loads nothing from a third-party origin, the CSP hash still
+#     matches the inline script, and no secret key is in the browser bundle
+#
+# No network, no database, no secrets: it reads the repository and exits 1 on
+# any failure, which fails the build. Local run: `node tests/security.js`.
+
+name: Security checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run the security suite
+        run: node tests/security.js
