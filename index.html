@@ -14,7 +14,7 @@
   is ever edited, recompute its sha256 and update the hash here, or the theme
   and the frame-buster stop loading.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-O6o95AcVVcxvh/76FikEVFljStJEqbdwhndly144BBs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://clcehpzlpufsobvsgrxg.supabase.co; manifest-src 'self'; worker-src 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-UacPoVXIVhrPZO+36C+HoSDjqvWIREHxJze2y3IHxGc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://clcehpzlpufsobvsgrxg.supabase.co; manifest-src 'self'; worker-src 'self'" />
 <title>TuitionDesk — Fee Management for Tuition Teachers</title>
 <meta name="description" content="TuitionDesk is a simple fee management dashboard for private tuition teachers and small coaching centres. Track students, monthly fees, receipts, reminders and reports." />
 <meta name="theme-color" content="#f7f6f3" />
@@ -41,7 +41,7 @@
     } catch (err) { /* private mode: the app applies it once it loads */ }
     document.documentElement.setAttribute("data-theme", theme);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#101214" : "#f7f6f3");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0b1320" : "#f7f6f3");
     // A fast load should never flash the loading screen: it only appears if the
     // app has not taken over within 300ms.
     setTimeout(function () {
@@ -87,9 +87,9 @@
   }
 </style>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2317181a'/><g fill='%23f7f6f3' transform='translate(-0.8,0)'><rect x='11.6' y='19.2' width='18.4' height='5.4' rx='1.8'/><rect x='18.1' y='19.2' width='5.4' height='25.6' rx='1.8'/><rect x='35.6' y='19.2' width='5.4' height='25.6' rx='1.8'/><path fill-rule='evenodd' d='M41 19.2 H45.4 A9.6 12.8 0 0 1 45.4 44.8 H41 Z M41 24.8 H45.4 A5.4 7.2 0 0 1 45.4 39.2 H41 Z'/></g></svg>" />
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=20261228k" />
-<link rel="manifest" href="manifest.webmanifest?v=20261228k" />
-<link rel="stylesheet" href="assets/styles.css?v=20261228k" />
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=20261229a" />
+<link rel="manifest" href="manifest.webmanifest?v=20261229a" />
+<link rel="stylesheet" href="assets/styles.css?v=20261229a" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -99,7 +99,7 @@
       <div class="boot-inner">
         <div class="boot-mark" aria-hidden="true">
           <svg viewBox="0 0 64 64" focusable="false" aria-hidden="true">
-            <rect width="64" height="64" rx="14" fill="#17181a" stroke="var(--mark-edge, transparent)" stroke-width="1.6"/>
+            <rect width="64" height="64" rx="14" fill="var(--mark-tile, #17181a)" stroke="var(--mark-edge, transparent)" stroke-width="1.6"/>
             <g fill="#f7f6f3" transform="translate(-0.8,0)">
               <rect x="11.6" y="19.2" width="18.4" height="5.4" rx="1.8"/>
               <rect x="18.1" y="19.2" width="5.4" height="25.6" rx="1.8"/>
@@ -118,13 +118,13 @@
   <div class="modal-root" id="modal-root"></div>
   <div class="drawer-root" id="drawer-root"></div>
 
-  <script src="config.js?v=20261228k"></script>
-  <script src="assets/cloud.js?v=20261228k"></script>
-  <script src="assets/core.js?v=20261228k"></script>
-  <script src="assets/views.js?v=20261228k"></script>
-  <script src="assets/pages.js?v=20261228k"></script>
-  <script src="assets/detail.js?v=20261228k"></script>
-  <script src="assets/authview.js?v=20261228k"></script>
-  <script src="assets/app.js?v=20261228k"></script>
+  <script src="config.js?v=20261229a"></script>
+  <script src="assets/cloud.js?v=20261229a"></script>
+  <script src="assets/core.js?v=20261229a"></script>
+  <script src="assets/views.js?v=20261229a"></script>
+  <script src="assets/pages.js?v=20261229a"></script>
+  <script src="assets/detail.js?v=20261229a"></script>
+  <script src="assets/authview.js?v=20261229a"></script>
+  <script src="assets/app.js?v=20261229a"></script>
 </body>
 </html>
