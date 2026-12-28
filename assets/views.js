@@ -171,8 +171,8 @@
     var R = 62, C = 2 * Math.PI * R;
     var size = 180, cx = size / 2, cy = size / 2;
     return '<svg class="chart-svg" viewBox="0 0 ' + size + " " + size + '" role="img" aria-label="Paid versus pending fees">' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="var(--unpaid-soft)" stroke-width="20"/>' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="var(--paid)" stroke-width="20" stroke-linecap="round" ' +
+      '<circle class="donut-arc-pending" cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="var(--unpaid-soft)" stroke-width="20"/>' +
+      '<circle class="donut-arc-paid" cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="var(--paid)" stroke-width="20" stroke-linecap="round" ' +
         'stroke-dasharray="' + (C * ratio).toFixed(2) + " " + C.toFixed(2) + '" transform="rotate(-90 ' + cx + " " + cy + ')"/>' +
       '<text class="donut-center-value" x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle">' + Math.round(ratio * 100) + "%</text>" +
       '<text class="donut-center-label" x="' + cx + '" y="' + (cy + 20) + '" text-anchor="middle">COLLECTED</text>' +

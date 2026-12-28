@@ -11,6 +11,7 @@
   --surface-3: #f1efea;
   --border: #e5e2db;
   --border-strong: #d6d2c8;
+  --line: #e5e2db;
   --text: #17181a;
   --text-2: #3c3f45;
   --muted: #6b6f76;
@@ -35,6 +36,10 @@
   --shadow-lg: 0 2px 4px rgba(23, 24, 26, .06), 0 24px 48px -28px rgba(23, 24, 26, .3);
   --ring: 0 0 0 3px rgba(36, 64, 92, .18);
 
+  /* The dimmer bar of the collection chart ("expected"). It has its own name
+     because the dark theme wants it lighter than any surface step. */
+  --chart-dim: #f1efea;
+
   --radius: 14px;
   --radius-sm: 10px;
   --radius-xs: 8px;
@@ -44,38 +49,47 @@
   --sidebar-w: 264px;
 }
 
+/* Midnight Blue: a navy page, cards one step lighter than the page, a bright
+   blue accent and green / amber / coral for the three fee states. Every text
+   pair below was checked for contrast on the navy it actually sits on (the
+   lowest is --muted-2 at 5.5:1), so nothing goes muddy. Light theme above is
+   untouched: these variables only apply under [data-theme="dark"]. */
 [data-theme="dark"] {
-  --mark-edge: rgba(247, 246, 243, 0.16);
-  --bg: #101214;
+  --mark-edge: rgba(233, 238, 247, 0.16);
+  --mark-tile: #182a45;
+  --bg: #0b1320;
   --bg-grad: none;
-  --surface: #171a1d;
-  --surface-2: #1c2024;
-  --surface-3: #22272c;
-  --border: #2a2f35;
-  --border-strong: #3a4149;
-  --text: #f2f1ee;
-  --text-2: #d3d2ce;
-  --muted: #9aa0a7;
-  --muted-2: #7f858c;
+  --surface: #152137;
+  --surface-2: #1a2740;
+  --surface-3: #20304c;
+  --border: #223050;
+  --border-strong: #30456a;
+  --line: #223050;
+  --text: #e9eef7;
+  --text-2: #c9d5e6;
+  --muted: #94a6c0;
+  --muted-2: #8798b0;
 
-  --accent: #9db8d2;
-  --accent-600: #b3c9de;
-  --accent-soft: #1e2a35;
-  --accent-text: #a9c2d9;
+  --accent: #61a3f9;
+  --accent-600: #7db6ff;
+  --accent-soft: #18294a;
+  --accent-text: #8fbeff;
 
-  --paid: #4fd1a5;
-  --paid-soft: #10251f;
-  --partial: #e0b062;
-  --partial-soft: #2a2214;
-  --unpaid: #ef8f86;
-  --unpaid-soft: #2c1715;
-  --info: #8fb4dd;
-  --info-soft: #16222e;
+  --paid: #38d79d;
+  --paid-soft: #0f2a24;
+  --partial: #f2b45a;
+  --partial-soft: #2b2214;
+  --unpaid: #ff8f6b;
+  --unpaid-soft: #2e1a17;
+  --info: #7fb4f5;
+  --info-soft: #14243c;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
-  --shadow: 0 1px 3px rgba(0, 0, 0, .45), 0 12px 28px -20px rgba(0, 0, 0, .8);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, .5), 0 28px 56px -30px rgba(0, 0, 0, .85);
-  --ring: 0 0 0 3px rgba(157, 184, 210, .22);
+  --chart-dim: #2c4064;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 12px 28px -20px rgba(0, 0, 0, .85);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, .55), 0 28px 56px -30px rgba(0, 0, 0, .9);
+  --ring: 0 0 0 3px rgba(97, 163, 249, .32);
 }
 
 * { box-sizing: border-box; }
@@ -220,8 +234,8 @@ a:hover { text-decoration: underline; }
   box-shadow: var(--shadow-sm);
 }
 .btn-primary:hover { background: var(--accent-600); color: #fff; }
-[data-theme="dark"] .btn-primary { color: #10141a; }
-[data-theme="dark"] .btn-primary:hover { color: #10141a; }
+[data-theme="dark"] .btn-primary { color: #071120; }
+[data-theme="dark"] .btn-primary:hover { color: #071120; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn-ghost:hover { background: var(--surface-3); color: var(--text); }
 .btn-sm { padding: 6px 10px; font-size: 12.6px; border-radius: 9px; gap: 5px; }
@@ -284,13 +298,13 @@ a:hover { text-decoration: underline; }
 .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-grid line { stroke: var(--border); stroke-width: 1; }
 .chart-axis text { fill: var(--muted); font-size: 10.5px; font-weight: 550; }
-.bar-expected { fill: var(--surface-3); }
+.bar-expected { fill: var(--chart-dim); }
 .bar-collected { fill: url(#barGrad); }
 .bar-group:hover .bar-collected { filter: brightness(1.06); }
 .chart-legend { display: flex; gap: 14px; align-items: center; padding: 4px 6px 0; flex-wrap: wrap; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 550; }
 .legend-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--accent); }
-.legend-dot.expected { background: var(--surface-3); border: 1px solid var(--border-strong); }
+.legend-dot.expected { background: var(--chart-dim); border: 1px solid var(--border-strong); }
 .donut-center-value { font-size: 21px; font-weight: 700; fill: var(--text); letter-spacing: -0.02em; }
 .donut-center-label { font-size: 10.5px; fill: var(--muted); font-weight: 600; letter-spacing: .06em; }
 
@@ -864,3 +878,13 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
 }
 .toast-action:hover { background: rgba(255,255,255,.28); }
 .toast.ok .toast-action { background: rgba(0,0,0,.10); border-color: rgba(0,0,0,.18); color: inherit; }
+
+/* ---------------- Midnight Blue: dark-only details ---------------- */
+/* The donut's pending half reads as a solid amber ring on navy; the pale track
+   the light theme uses would disappear against the card. */
+[data-theme="dark"] .donut-arc-pending { stroke: var(--unpaid); opacity: .85; }
+/* The select arrow is drawn as an inline SVG, so its stroke is baked in: this
+   is the same chevron in the dark theme's muted text colour. */
+[data-theme="dark"] .select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238798b0' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}

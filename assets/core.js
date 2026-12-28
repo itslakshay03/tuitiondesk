@@ -415,7 +415,7 @@
     var value = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", value);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", value === "dark" ? "#101214" : "#f7f6f3");
+    if (meta) meta.setAttribute("content", value === "dark" ? "#0b1320" : "#f7f6f3");
   }
 
   /* ---------------- downloads ---------------- */
