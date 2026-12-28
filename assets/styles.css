@@ -297,6 +297,7 @@ a:hover { text-decoration: underline; }
 /* ---------- Chart (SVG) ---------- */
 .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-grid line { stroke: var(--border); stroke-width: 1; }
+.chart-grid text { fill: var(--muted); font-size: 10.5px; font-weight: 550; }
 .chart-axis text { fill: var(--muted); font-size: 10.5px; font-weight: 550; }
 .bar-expected { fill: var(--chart-dim); }
 .bar-collected { fill: url(#barGrad); }
@@ -893,6 +894,7 @@ body.scroll-locked { position: fixed; left: 0; right: 0; width: 100%; }
    (10.8:1) instead of the muted one, and the gridlines step up one shade so
    they stay quiet but visible. */
 [data-theme="dark"] .chart-axis text { fill: var(--text-2); font-weight: 600; }
+[data-theme="dark"] .chart-grid text { fill: var(--text-2); font-weight: 600; }
 [data-theme="dark"] .donut-center-label { fill: var(--text-2); }
 [data-theme="dark"] .chart-grid line { stroke: #2a3b58; }
 
