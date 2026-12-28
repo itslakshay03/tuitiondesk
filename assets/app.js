@@ -1413,6 +1413,44 @@
     });
   }
 
+  /* ---------------- the month turning over ---------------- */
+
+  // The fee month is never stored anywhere: it is worked out from the clock, so
+  // opening the app on the first of a new month already lands on that month and
+  // its Expected is computed without anyone touching anything. What this covers
+  // is the app that is left open - a tab from last month, or one the phone
+  // restores from the background days later - which has to move on by itself
+  // instead of waiting for a reload or a tap on "This month".
+  var liveMonth = T.currentMonthKey();
+
+  function monthTick() {
+    var now = T.currentMonthKey();
+    if (now === liveMonth) return;
+    var was = liveMonth;
+    liveMonth = now;
+    if (!signedIn()) return;
+    // Only the month that has just ended follows the clock. A month picked by
+    // hand from the picker is his to keep.
+    var follow = ui.feeMonth === was;
+    if (follow) ui.feeMonth = now;
+    // Never redraw under an open form: the next render, when it closes, shows
+    // the new month anyway.
+    if (ui.modal) return;
+    render();
+    if (follow) toast(T.monthLabel(now) + " has started. Showing the new month.", "info");
+  }
+
+  function startMonthWatch() {
+    liveMonth = T.currentMonthKey();
+    window.setInterval(monthTick, 30000);
+    // A background tab has its timers throttled, so the turn of the month is
+    // also checked the moment the tab comes back.
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) monthTick();
+    });
+    window.addEventListener("focus", monthTick);
+  }
+
   async function start() {
     try {
       var data = await TDStore.load();
@@ -1434,6 +1472,7 @@
       ui.modal = null;
       ui.drawerStudentId = null;
       ui.navOpen = false;
+      liveMonth = T.currentMonthKey();
       setUrl("replace", wanted);
       await clearBoot();
       render({ routeChange: true, scroll: 0 });
@@ -1482,5 +1521,6 @@
     state: function () { return { db: db(), ui: ui }; }
   };
 
+  startMonthWatch();
   bootApp();
 })();
