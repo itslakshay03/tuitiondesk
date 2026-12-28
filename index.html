@@ -14,7 +14,7 @@
   is ever edited, recompute its sha256 and update the hash here, or the theme
   and the frame-buster stop loading.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-wSuaT6oSjK/KdMwHf1FFK8ID2LcrYjs/pOHJRHTgD0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://clcehpzlpufsobvsgrxg.supabase.co; manifest-src 'self'; worker-src 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-O6o95AcVVcxvh/76FikEVFljStJEqbdwhndly144BBs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://clcehpzlpufsobvsgrxg.supabase.co; manifest-src 'self'; worker-src 'self'" />
 <title>TuitionDesk — Fee Management for Tuition Teachers</title>
 <meta name="description" content="TuitionDesk is a simple fee management dashboard for private tuition teachers and small coaching centres. Track students, monthly fees, receipts, reminders and reports." />
 <meta name="theme-color" content="#f7f6f3" />
@@ -24,8 +24,12 @@
   // blocks clickjacking; if the browser refuses the break-out, the page hides.
   (function () {
     if (window.top !== window.self) {
-      try { window.top.location = window.self.location; }
-      catch (err) { document.documentElement.style.display = "none"; }
+      // Framed. Chrome ignores a cross-origin frame asking to navigate the top
+      // window unless the person clicked something first, so the break-out is
+      // only a courtesy: the real guard is hiding the page, which leaves a
+      // clickjacker nothing to put under their overlay.
+      try { window.top.location = window.self.location; } catch (err) { /* blocked */ }
+      document.documentElement.style.display = "none";
       return;
     }
     // The theme is a device preference, not an account one, so it is applied here,
