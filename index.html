@@ -18,20 +18,94 @@
     document.documentElement.setAttribute("data-theme", theme);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", theme === "dark" ? "#101214" : "#f7f6f3");
+    // A fast load should never flash the loading screen: it only appears if the
+    // app has not taken over within 300ms.
+    setTimeout(function () {
+      if (document.getElementById("boot")) document.documentElement.classList.add("boot-show");
+    }, 300);
   })();
 </script>
+<style>
+  /* Boot state. Kept inline and before the stylesheet so the first paint is
+     already right: the mark, a thin progress line and a faint skeleton of the
+     dashboard that is about to appear. It stays invisible for the first 300ms,
+     so a fast load never flashes it. */
+  .boot {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: var(--bg, #f7f6f3); opacity: 0;
+    transition: opacity .22s ease;
+  }
+  html.boot-show .boot { opacity: 1; }
+  .boot-out { opacity: 0 !important; transition: opacity .16s ease; }
+  .boot-skeleton {
+    position: absolute; inset: 0; padding: 16px; display: grid; gap: 12px;
+    grid-template-rows: 34px 92px 92px 1fr; align-content: start;
+    opacity: .5; pointer-events: none;
+  }
+  .boot-skel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .boot-skel-block {
+    background: var(--surface, #ffffff); border: 1px solid var(--line, #e5e2db);
+    border-radius: 14px; animation: bootFade 2.6s ease-in-out infinite;
+  }
+  .boot-skel-block.thin { border-radius: 10px; }
+  @keyframes bootFade { 0%, 100% { opacity: .55 } 50% { opacity: .95 } }
+  .boot-inner {
+    position: relative; display: grid; justify-items: center; gap: 14px;
+    text-align: center; padding: 0 24px;
+  }
+  .boot-mark {
+    width: 56px; height: 56px; display: block;
+    animation: bootPulse 2.8s ease-in-out infinite;
+  }
+  .boot-mark svg { width: 100%; height: 100%; display: block; }
+  @keyframes bootPulse { 0%, 100% { opacity: .8; transform: scale(.985) } 50% { opacity: 1; transform: scale(1) } }
+  .boot-line {
+    width: 132px; height: 2px; border-radius: 2px; overflow: hidden;
+    background: var(--line, #e5e2db); position: relative;
+  }
+  .boot-line span {
+    position: absolute; top: 0; bottom: 0; width: 42%; border-radius: 2px;
+    background: var(--accent, #24405c); animation: bootSlide 1.3s cubic-bezier(.45,0,.25,1) infinite;
+  }
+  @keyframes bootSlide { 0% { left: -42% } 100% { left: 100% } }
+  .boot-label { margin: 0; font-size: 12.5px; letter-spacing: .01em; color: var(--muted, #6b6f76); }
+  .boot.boot-err { opacity: 1; display: grid; justify-items: center; gap: 8px; text-align: center; padding: 0 22px; }
+  .boot.boot-err .boot-skeleton, .boot.boot-err .boot-inner { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .boot-mark, .boot-skel-block, .boot-line span { animation: none; }
+  }
+</style>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2317181a'/><g fill='%23f7f6f3' transform='translate(-0.8,0)'><rect x='11.6' y='19.2' width='18.4' height='5.4' rx='1.8'/><rect x='18.1' y='19.2' width='5.4' height='25.6' rx='1.8'/><rect x='35.6' y='19.2' width='5.4' height='25.6' rx='1.8'/><path fill-rule='evenodd' d='M41 19.2 H45.4 A9.6 12.8 0 0 1 45.4 44.8 H41 Z M41 24.8 H45.4 A5.4 7.2 0 0 1 45.4 39.2 H41 Z'/></g></svg>" />
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=20261228c" />
-<link rel="manifest" href="manifest.webmanifest?v=20261228c" />
-<link rel="stylesheet" href="assets/styles.css?v=20261228c" />
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=20261228d" />
+<link rel="manifest" href="manifest.webmanifest?v=20261228d" />
+<link rel="stylesheet" href="assets/styles.css?v=20261228d" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <div class="app" id="app">
-    <div class="boot" id="boot">
-      <div class="boot-mark" aria-hidden="true"></div>
-      <p>Loading TuitionDesk…</p>
+    <div class="boot" id="boot" role="status" aria-live="polite">
+      <div class="boot-skeleton" aria-hidden="true">
+        <div class="boot-skel-block thin"></div>
+        <div class="boot-skel-row"><div class="boot-skel-block"></div><div class="boot-skel-block"></div></div>
+        <div class="boot-skel-row"><div class="boot-skel-block"></div><div class="boot-skel-block"></div></div>
+        <div class="boot-skel-block"></div>
+      </div>
+      <div class="boot-inner">
+        <div class="boot-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false" aria-hidden="true">
+            <rect width="64" height="64" rx="14" fill="#17181a" stroke="var(--mark-edge, transparent)" stroke-width="1.6"/>
+            <g fill="#f7f6f3" transform="translate(-0.8,0)">
+              <rect x="11.6" y="19.2" width="18.4" height="5.4" rx="1.8"/>
+              <rect x="18.1" y="19.2" width="5.4" height="25.6" rx="1.8"/>
+              <rect x="35.6" y="19.2" width="5.4" height="25.6" rx="1.8"/>
+              <path fill-rule="evenodd" d="M41 19.2 H45.4 A9.6 12.8 0 0 1 45.4 44.8 H41 Z M41 24.8 H45.4 A5.4 7.2 0 0 1 45.4 39.2 H41 Z"/>
+            </g>
+          </svg>
+        </div>
+        <div class="boot-line" aria-hidden="true"><span></span></div>
+        <p class="boot-label">Loading TuitionDesk…</p>
+      </div>
     </div>
   </div>
 
@@ -39,13 +113,13 @@
   <div class="modal-root" id="modal-root"></div>
   <div class="drawer-root" id="drawer-root"></div>
 
-  <script src="config.js?v=20261228c"></script>
-  <script src="assets/cloud.js?v=20261228c"></script>
-  <script src="assets/core.js?v=20261228c"></script>
-  <script src="assets/views.js?v=20261228c"></script>
-  <script src="assets/pages.js?v=20261228c"></script>
-  <script src="assets/detail.js?v=20261228c"></script>
-  <script src="assets/authview.js?v=20261228c"></script>
-  <script src="assets/app.js?v=20261228c"></script>
+  <script src="config.js?v=20261228d"></script>
+  <script src="assets/cloud.js?v=20261228d"></script>
+  <script src="assets/core.js?v=20261228d"></script>
+  <script src="assets/views.js?v=20261228d"></script>
+  <script src="assets/pages.js?v=20261228d"></script>
+  <script src="assets/detail.js?v=20261228d"></script>
+  <script src="assets/authview.js?v=20261228d"></script>
+  <script src="assets/app.js?v=20261228d"></script>
 </body>
 </html>
