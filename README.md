@@ -2,7 +2,7 @@
 
 A fee management dashboard for private tuition teachers and small coaching centres. Track students, record monthly fees, print receipts, send WhatsApp reminders and export your records.
 
-**Live demo:** https://tuitiondesk.netlify.app — open it, no sign-up needed.
+**Live demo:** https://itslakshay03.github.io/tuitiondesk/ — open it, no sign-up needed.
 
 ## What it does
 
