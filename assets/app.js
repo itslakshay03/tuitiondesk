@@ -1395,12 +1395,6 @@
   // The same boot screen index.html paints on first load, for the retry path.
   function bootMarkup() {
     return '<div class="boot" role="status" aria-live="polite">' +
-      '<div class="boot-skeleton" aria-hidden="true">' +
-        '<div class="boot-skel-block thin"></div>' +
-        '<div class="boot-skel-row"><div class="boot-skel-block"></div><div class="boot-skel-block"></div></div>' +
-        '<div class="boot-skel-row"><div class="boot-skel-block"></div><div class="boot-skel-block"></div></div>' +
-        '<div class="boot-skel-block"></div>' +
-      "</div>" +
       '<div class="boot-inner">' +
         '<div class="boot-mark" aria-hidden="true">' + icons.brand + "</div>" +
         '<div class="boot-line" aria-hidden="true"><span></span></div>' +
