@@ -58,3 +58,7 @@ All 22 sample students, parents, phone numbers and payments are fictional. Phone
 - WhatsApp reminders open `wa.me` with the message pre-filled; the teacher still presses send in WhatsApp.
 - Receipts print through the browser's print dialog, so "Save as PDF" is available on every device.
 - Data stays in the browser it was entered in. Use Backup / Restore to move it.
+
+---
+
+_Push pipeline verified: 29 Dec 2026._
