@@ -97,9 +97,17 @@
   }
 
   // A password-reset link hands us tokens but no user object; fetch it once so
-  // the app knows who is signed in.
+  // the app knows who is signed in. It is also the only honest test of whether
+  // the account behind a stored session still exists: deleting the account
+  // (here or on another device) leaves the old token sitting in localStorage,
+  // and Supabase answers /auth/v1/user with 401/403 for it. Treat that as
+  // signed out, so the app goes back to the sign-in screen instead of failing
+  // on a database error.
+  var sessionChecked = false;
+
   async function fillUser() {
-    if (!session || session.user) return;
+    if (!session) return;
+    if (session.user && sessionChecked) return;
     try {
       var me = await authRequest("/auth/v1/user", {
         method: "GET",
@@ -108,8 +116,22 @@
       if (me && me.id) {
         session.user = { id: me.id, email: me.email || "" };
         store(session);
+        sessionChecked = true;
       }
-    } catch (err) { /* keep the session; the next call will retry */ }
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        store(null);
+        sessionChecked = false;
+        throw sessionEnded();
+      }
+      /* a network blip: keep the session and let the next call decide */
+    }
+  }
+
+  function sessionEnded() {
+    var err = new Error("Your session has ended. Please sign in again.");
+    err.status = 401;
+    return err;
   }
 
   async function ensureFresh() {
@@ -181,8 +203,14 @@
   function hasSession() { return !!session; }
 
   async function restoreSession() {
-    var current = await ensureFresh();
-    return !!current;
+    try {
+      var current = await ensureFresh();
+      return !!current;
+    } catch (err) {
+      // ensureFresh throws only when the account behind the stored token is
+      // gone; the app then shows the sign-in screen.
+      return false;
+    }
   }
 
   async function signIn(emailAddress, password) {
@@ -361,12 +389,22 @@
 
       if (!profileRow) {
         // The signup trigger normally creates this; make one if it is missing.
-        var created = await rest("/profiles?select=*", {
-          method: "POST",
-          prefer: "return=representation",
-          body: { id: uid }
-        });
-        profileRow = (created || [])[0] || {};
+        // If the insert is refused because the account itself is gone, sign out
+        // rather than surfacing a foreign-key error to the teacher.
+        try {
+          var created = await rest("/profiles?select=*", {
+            method: "POST",
+            prefer: "return=representation",
+            body: { id: uid }
+          });
+          profileRow = (created || [])[0] || {};
+        } catch (err) {
+          if (err && (err.status === 409 || err.status === 403 || err.status === 401)) {
+            store(null);
+            throw sessionEnded();
+          }
+          throw err;
+        }
       }
 
       return {
