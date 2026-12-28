@@ -106,13 +106,8 @@ a:hover { text-decoration: underline; }
 .skip-link:focus { left: 12px; }
 
 /* ---------- Boot ---------- */
-.boot { display: grid; place-items: center; gap: 14px; min-height: 100vh; color: var(--muted); }
-.boot-mark {
-  width: 44px; height: 44px; border-radius: 14px;
-  background: var(--accent);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-@keyframes pulse { 0%, 100% { transform: scale(.92); opacity: .7 } 50% { transform: scale(1); opacity: 1 } }
+/* The loading screen itself lives inline in index.html so the first paint is
+   already styled; only the error variant needs anything here. */
 
 /* ---------- Shell ---------- */
 .app { display: flex; min-height: 100vh; }

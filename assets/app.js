@@ -1249,7 +1249,7 @@
         break;
       }
 
-      case "reload": start(); break;
+      case "reload": appEl.innerHTML = bootMarkup(); document.documentElement.classList.add("boot-show"); start(); break;
 
       case "export-students": exportStudents(); break;
       case "export-payments": exportPayments(); break;
@@ -1392,8 +1392,34 @@
 
   /* ---------------- boot ---------------- */
 
+  // The same boot screen index.html paints on first load, for the retry path.
+  function bootMarkup() {
+    return '<div class="boot" role="status" aria-live="polite">' +
+      '<div class="boot-skeleton" aria-hidden="true">' +
+        '<div class="boot-skel-block thin"></div>' +
+        '<div class="boot-skel-row"><div class="boot-skel-block"></div><div class="boot-skel-block"></div></div>' +
+        '<div class="boot-skel-row"><div class="boot-skel-block"></div><div class="boot-skel-block"></div></div>' +
+        '<div class="boot-skel-block"></div>' +
+      "</div>" +
+      '<div class="boot-inner">' +
+        '<div class="boot-mark" aria-hidden="true">' + icons.brand + "</div>" +
+        '<div class="boot-line" aria-hidden="true"><span></span></div>' +
+        '<p class="boot-label">Loading TuitionDesk…</p>' +
+      "</div></div>";
+  }
+
+  // Fade the loading screen out instead of snapping it away, then drop it.
+  function clearBoot() {
+    var boot = document.getElementById("boot");
+    if (!boot) return Promise.resolve();
+    boot.classList.add("boot-out");
+    document.documentElement.classList.remove("boot-show");
+    return new Promise(function (resolve) {
+      setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); resolve(); }, 160);
+    });
+  }
+
   async function start() {
-    appEl.innerHTML = '<div class="boot"><div class="boot-mark" aria-hidden="true"></div><p>Loading TuitionDesk…</p></div>';
     try {
       var data = await TDStore.load();
       session.signedIn = true;
@@ -1415,10 +1441,12 @@
       ui.drawerStudentId = null;
       ui.navOpen = false;
       setUrl("replace", wanted);
+      await clearBoot();
       render({ routeChange: true, scroll: 0 });
     } catch (err) {
       session.signedIn = false;
       if (err && err.status === 401) { showSignIn(); return; }
+      clearBoot();
       appEl.innerHTML = '<div class="boot boot-err"><p><strong>Could not load your data.</strong></p>' +
         '<p class="small muted">' + T.esc(errorText(err)) + '</p>' +
         '<button class="btn btn-primary" type="button" data-action="reload">Try again</button></div>';
