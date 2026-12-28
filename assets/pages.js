@@ -146,7 +146,6 @@
           '<span class="chip" id="students-count">' + shown + " of " + T.plural(total, "student") + "</span>" +
           '<button class="btn btn-sm' + (state.ui.showArchived ? " btn-primary" : "") + '" type="button" data-action="toggle-archived" aria-pressed="' + (state.ui.showArchived ? "true" : "false") + '">' +
             icons.archive + toggleLabel + (archivedCount ? " (" + archivedCount + ")" : "") + "</button>" +
-          '<button class="btn btn-primary" type="button" data-action="add-student">' + icons.plus + "Add student</button>" +
         "</div>" +
       "</div>" +
       '<div id="students-table">' + studentsTable(state) + "</div>" +
