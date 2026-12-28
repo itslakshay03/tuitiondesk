@@ -87,6 +87,13 @@
     var el = document.createElement("div");
     el.className = "toast " + type;
     el.innerHTML = icon + "<div>" + T.esc(message) + "</div>";
+    var dismissed = false;
+    function dismiss() {
+      if (dismissed) return;
+      dismissed = true;
+      el.classList.add("leaving");
+      setTimeout(function () { el.remove(); }, 220);
+    }
     if (action && action.label && typeof action.onClick === "function") {
       // A toast that offers one thing back, such as undoing a payment.
       var btn = document.createElement("button");
@@ -95,18 +102,30 @@
       btn.textContent = action.label;
       btn.addEventListener("click", function () {
         btn.disabled = true;
-        el.classList.add("leaving");
-        setTimeout(function () { el.remove(); }, 200);
+        dismiss();
         action.onClick();
       });
       el.appendChild(btn);
     }
     toastStack.appendChild(el);
-    var life = action ? 7000 : 3400;
-    setTimeout(function () {
-      el.classList.add("leaving");
-      setTimeout(function () { el.remove(); }, 220);
-    }, life);
+    // The Undo toast gets three seconds; a plain confirmation gets three and a
+    // half. Undo is the one thing here that can still be tapped, so a finger on
+    // the toast - or a keyboard focus inside it - holds it open rather than
+    // letting it fade out from under the tap.
+    var life = action ? 3000 : 3400;
+    var timer = setTimeout(dismiss, life);
+    function hold() { clearTimeout(timer); }
+    function release() {
+      clearTimeout(timer);
+      timer = setTimeout(dismiss, 1200);
+    }
+    el.addEventListener("pointerenter", hold);
+    el.addEventListener("pointerdown", hold);
+    el.addEventListener("focusin", hold);
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointerleave", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("focusout", release);
   }
 
   /* ---------------- rendering ---------------- */
