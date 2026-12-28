@@ -1508,7 +1508,10 @@
         TDCloud.startRecoveryFromUrl(link).then(function () {
           TDAuth.startWithRecovery();
         }).catch(function (err) {
-          TDAuth.startWithError(err && err.code === "session_conflict" ? err.message : LINK_ERROR);
+          // Two refusals say why in words we wrote ourselves; anything else
+          // gets the one fixed sentence.
+          var known = err && (err.code === "session_conflict" || err.code === "check_failed");
+          TDAuth.startWithError(known ? err.message : LINK_ERROR);
         });
         return;
       }

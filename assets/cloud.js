@@ -16,6 +16,9 @@
   var THEME_KEY = "tuitiondesk.theme.v1";
 
   var session = null;
+  // A reset link holds its session in memory only: nothing from the link is
+  // written to localStorage until the new password has actually been saved.
+  var pendingOnly = false;
 
   function base() { return String(cfg.supabaseUrl || "").replace(/\/+$/, ""); }
   function anonKey() { return String(cfg.supabaseAnonKey || ""); }
@@ -37,12 +40,39 @@
     }
   }
 
-  function store(s) {
-    session = s;
+  function writeStored(s) {
     try {
       if (s) window.localStorage.setItem(SESSION_KEY, JSON.stringify(s));
       else window.localStorage.removeItem(SESSION_KEY);
     } catch (err) { /* private mode: keep it in memory only */ }
+  }
+
+  // The ordinary path: memory and disk agree.
+  function store(s) {
+    session = s;
+    pendingOnly = false;
+    writeStored(s);
+  }
+
+  // A session opened from a reset link: memory only. Anything that later
+  // updates it (fillUser, a token refresh) goes through sync(), so none of it
+  // can reach the disk before the new password is saved.
+  function holdPending(s) {
+    session = s;
+    pendingOnly = true;
+  }
+
+  // Called once, after updatePassword() has saved the new password: only now
+  // may the recovery session be kept on this device.
+  function savePending() {
+    if (!pendingOnly) return false;
+    pendingOnly = false;
+    writeStored(session);
+    return true;
+  }
+
+  function sync() {
+    if (!pendingOnly) writeStored(session);
   }
 
   function normalise(data) {
@@ -116,7 +146,7 @@
       });
       if (me && me.id) {
         session.user = { id: me.id, email: me.email || "" };
-        store(session);
+        sync();
         sessionChecked = true;
       }
     } catch (err) {
@@ -148,7 +178,8 @@
       });
       var next = normalise(data);
       if (!next) throw new Error("Could not refresh the session.");
-      store(next);
+      session = next;
+      sync();
       await fillUser();
       return session;
     } catch (err) {
@@ -259,12 +290,59 @@
     return { id: me.id, email: me.email || "" };
   }
 
-  // The account already signed in on this device, if its stored token still
-  // works. A dead token is not a session, so it does not block anything.
-  async function liveStoredAccount() {
+  // Did the server itself say no? A network failure (no answer at all), a 429
+  // or a 5xx means we could not ask, which is not the same thing as a
+  // rejection, and must never be read as "nobody is signed in here".
+  function serverRejected(err) {
+    var status = err && err.status;
+    return typeof status === "number" && status >= 400 && status < 500 && status !== 429;
+  }
+
+  function checkFailed() {
+    var err = new Error("We could not check this device's sign-in. Check your connection and open the link again.");
+    err.code = "check_failed";
+    return err;
+  }
+
+  // Who is signed in on this device, as far as we can honestly tell.
+  //   { state: "none" }             nothing stored, or the stored session is dead
+  //   { state: "account", account } a session that works, refreshed if it had expired
+  //   { state: "unknown" }          something is stored and we could not check it
+  //
+  // "Dead" means the server rejected the token itself (deleted account, revoked
+  // session, used-up refresh token). "Unknown" means the request never got an
+  // answer (offline, timeout, 5xx) and is treated as if someone is signed in.
+  async function storedAccount() {
     var stored = readStored();
-    if (!stored || !stored.access_token) return null;
-    try { return await userForToken(stored.access_token); } catch (err) { return null; }
+    if (!stored || !stored.access_token) return { state: "none" };
+    try {
+      return { state: "account", account: await userForToken(stored.access_token) };
+    } catch (err) {
+      if (!serverRejected(err)) return { state: "unknown" };
+    }
+    // The stored access token has expired. Ask the server for a new one: that
+    // proves who is signed in here, and keeps them signed in.
+    if (!stored.refresh_token) return { state: "unknown" };
+    try {
+      var data = await authRequest("/auth/v1/token?grant_type=refresh_token", {
+        body: { refresh_token: stored.refresh_token }
+      });
+      var next = normalise(data);
+      if (!next) return { state: "unknown" };
+      var account = next.user && next.user.id
+        ? { id: next.user.id, email: next.user.email || "" }
+        : await userForToken(next.access_token);
+      session = next;
+      sessionChecked = true;
+      sync();
+      return { state: "account", account: account };
+    } catch (err) {
+      if (!serverRejected(err)) return { state: "unknown" };
+      // The server rejected the refresh, so that session is over. Clear it and
+      // let the link through: there is nobody here for it to replace.
+      store(null);
+      return { state: "none" };
+    }
   }
 
   async function sendReset(emailAddress) {
@@ -280,6 +358,9 @@
       headers: { "Authorization": "Bearer " + session.access_token },
       body: { password: password }
     });
+    // The password is saved, so the reset is finished: only now may this
+    // session be kept on the device.
+    savePending();
   }
 
   /* ---------------- recovery / confirmation links ---------------- */
@@ -328,11 +409,18 @@
           expires_at: link.expiresAt || (nowSeconds() + 3600)
         }
       : await verifyLink(link.tokenHash, "recovery");
+    // Who the link is for. Asking the server also proves the token still works.
     var account = await userForToken(next.access_token);
-    var current = await liveStoredAccount();
-    if (current && current.id !== account.id) throw sessionConflict(current);
+    // Who is signed in on this device. A check we could not complete counts as
+    // "someone is signed in": the link is refused rather than allowed to
+    // replace a session we know nothing about.
+    var device = await storedAccount();
+    if (device.state === "unknown") throw checkFailed();
+    if (device.state === "account" && device.account.id !== account.id) throw sessionConflict(device.account);
     next.user = account;
-    store(next);
+    // Memory only from here: nothing from this link reaches localStorage until
+    // updatePassword() has saved the new password.
+    holdPending(next);
     sessionChecked = true;
     return account;
   }
