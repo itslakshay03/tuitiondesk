@@ -105,7 +105,7 @@
       return '<tr' + (archived ? ' class="is-archived"' : "") + ">" +
         '<td class="cell-person"><div class="person"><div class="avatar">' + esc(T.initials(s.name)) + "</div>" +
           '<div><div class="person-name">' + esc(s.name) + (archived ? ' <span class="badge archived">Archived</span>' : "") + '</div><div class="person-sub">' + esc(s.parentName || "—") + "</div></div></div></td>" +
-        '<td data-label="Class"><span class="badge neutral">' + esc(s.className) + "</span> <span class=\"muted small\">" + esc(s.batch) + "</span></td>" +
+        '<td data-label="Class" class="nowrap"><span class="badge neutral">' + esc(s.className) + "</span> <span class=\"muted small\">" + esc(s.batch) + "</span></td>" +
         '<td data-label="Phone" class="hide-sm hide-md"><span class="mono">' + esc(s.phone || "—") + "</span></td>" +
         '<td data-label="Fee" class="num">' + T.money(s.monthlyFee) + "</td>" +
         '<td data-label="Status">' + (archived ? '<span class="muted small">Not billed</span>' : statusBadge(row.status) + dueLine) + "</td>" +
@@ -230,7 +230,7 @@
         '<td data-label="Paid" class="num">' + T.money(r.paid) + "</td>" +
         '<td data-label="Remaining" class="num">' + (r.remaining ? '<span style="color:var(--unpaid);font-weight:650">' + T.money(r.remaining) + "</span>" : T.money(0)) + "</td>" +
         '<td data-label="Status">' + statusBadge(r.status) + "</td>" +
-        '<td data-label="Method" class="hide-sm hide-md"><span class="muted small">' + esc(method) + "</span></td>" +
+        '<td data-label="Method" class="hide-sm hide-md nowrap"><span class="muted small">' + esc(method) + "</span></td>" +
         '<td class="actions">' +
           (r.remaining > 0
             ? '<button class="btn btn-sm btn-primary btn-label" type="button" data-action="quick-pay" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '" title="Record ' + T.money(r.remaining) + ' received today by UPI">' +

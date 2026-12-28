@@ -330,6 +330,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.7px; }
   background: var(--accent-soft); color: var(--accent-text);
 }
 .person-name { font-weight: 600; font-size: 13.8px; line-height: 1.25; }
+/* In a table a name stays on one line: a wrapped surname made that row taller
+   than its neighbours and the list read as ragged. */
+.tbl .person-name { white-space: nowrap; }
 .person-sub { font-size: 11.9px; color: var(--muted); margin-top: 1px; }
 
 /* Dues from earlier months, shown beside the student rather than inside the
