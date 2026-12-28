@@ -309,12 +309,12 @@
         '<div class="card-head"><div><div class="card-title">Teacher &amp; centre</div><div class="card-sub">Used on receipts and reminders</div></div></div>' +
         '<form class="card-pad stack" id="settings-form">' +
           '<div class="form-grid">' +
-            '<div class="field"><label for="set-teacher">Your name</label><input class="input" id="set-teacher" name="teacherName" value="' + esc(s.teacherName) + '" /></div>' +
-            '<div class="field"><label for="set-centre">Centre name</label><input class="input" id="set-centre" name="centreName" value="' + esc(s.centreName) + '" /></div>' +
-            '<div class="field full"><label for="set-upi">UPI ID (shown in reminders &amp; receipts)</label><input class="input" id="set-upi" name="upiId" value="' + esc(s.upiId) + '" placeholder="name@bank" /></div>' +
-            '<div class="field full"><label for="set-note">Line added to reminders</label><input class="input" id="set-note" name="reminderNote" value="' + esc(s.reminderNote) + '" placeholder="Please pay before the 10th." /></div>' +
+            '<div class="field"><label for="set-teacher">Your name</label><input class="input" id="set-teacher" name="teacherName" maxlength="120" value="' + esc(s.teacherName) + '" /></div>' +
+            '<div class="field"><label for="set-centre">Centre name</label><input class="input" id="set-centre" name="centreName" maxlength="160" value="' + esc(s.centreName) + '" /></div>' +
+            '<div class="field full"><label for="set-upi">UPI ID (shown in reminders &amp; receipts)</label><input class="input" id="set-upi" name="upiId" maxlength="120" value="' + esc(s.upiId) + '" placeholder="name@bank" /></div>' +
+            '<div class="field full"><label for="set-note">Line added to reminders</label><input class="input" id="set-note" name="reminderNote" maxlength="2000" value="' + esc(s.reminderNote) + '" placeholder="Please pay before the 10th." /></div>' +
             '<div class="field full"><label for="set-template">Reminder message template</label>' +
-              '<textarea class="input" id="set-template" name="reminderTemplate" rows="4">' + esc(s.reminderTemplate || DEFAULT_TEMPLATE) + "</textarea>" +
+              '<textarea class="input" id="set-template" name="reminderTemplate" rows="4" maxlength="2000">' + esc(s.reminderTemplate || DEFAULT_TEMPLATE) + "</textarea>" +
               '<span class="hint">Placeholders: {parent} {student} {month} {amount} {centre} {upi} {note}</span></div>' +
           "</div>" +
           '<div class="row"><button class="btn btn-primary" type="submit">' + icons.check + "Save details</button>" +
@@ -511,12 +511,12 @@
     var body = '<form id="student-form" data-id="' + esc(s ? s.id : "") + '">' +
       '<div class="modal-body">' +
         '<div class="form-grid">' +
-          '<div class="field full"><label for="f-name">Student name *</label><input class="input" id="f-name" name="name" required value="' + esc(d.name) + '" placeholder="e.g. Aarav Sharma" /></div>' +
+          '<div class="field full"><label for="f-name">Student name *</label><input class="input" id="f-name" name="name" maxlength="120" required value="' + esc(d.name) + '" placeholder="e.g. Aarav Sharma" /></div>' +
           '<div class="field"><label for="f-class">Class *</label>' +
             optionList("f-class", "className", d.className, CLASS_OPTIONS, "Select class", true) + "</div>" +
           '<div class="field"><label for="f-batch">Batch</label>' +
             optionList("f-batch", "batch", d.batch, BATCH_OPTIONS, "No batch", false) + "</div>" +
-          '<div class="field"><label for="f-parent">Parent name</label><input class="input" id="f-parent" name="parentName" value="' + esc(d.parentName) + '" placeholder="Parent / guardian" /></div>' +
+          '<div class="field"><label for="f-parent">Parent name</label><input class="input" id="f-parent" name="parentName" maxlength="120" value="' + esc(d.parentName) + '" placeholder="Parent / guardian" /></div>' +
           '<div class="field" id="f-phone-field"><label for="f-phone">Phone (WhatsApp) *</label><input class="input" id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[6-9][0-9]{9}" required value="' + esc(d.phone) + '" placeholder="10-digit mobile" aria-describedby="f-phone-msg" /><p class="field-msg" id="f-phone-msg" aria-live="polite" hidden></p><p class="field-hint muted small">Required. The WhatsApp reminder and receipt go to this number.</p></div>' +
           '<div class="field"><label for="f-join">Joining date</label><input class="input" id="f-join" name="joinDate" type="date" value="' + esc(joinValue) + '" /><p class="field-msg muted small">Fees, dues and history start from this month. Nothing is billed before it.</p></div>' +
           '<div class="field"><label for="f-fee">Monthly fee (₹) *</label><input class="input" id="f-fee" name="monthlyFee" type="text" inputmode="numeric" autocomplete="off" maxlength="7" pattern="[0-9]*" required value="' + esc(d.monthlyFee) + '" placeholder="2500" /></div>' +
@@ -553,7 +553,7 @@
           '<summary>More options</summary>' +
           '<div class="form-grid">' +
             '<div class="field"><label for="p-date">Payment date</label><input class="input" id="p-date" name="date" type="date" value="' + (pre.date ? esc(pre.date) : T.todayISO()) + '" /></div>' +
-            '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" placeholder="e.g. paid by father" value="' + esc(pre.note || "") + '" /></div>' +
+            '<div class="field"><label for="p-note">Note (optional)</label><input class="input" id="p-note" name="note" maxlength="500" placeholder="e.g. paid by father" value="' + esc(pre.note || "") + '" /></div>' +
           "</div>" +
         "</details>" +
         (row.status !== "unpaid"
