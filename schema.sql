@@ -424,3 +424,35 @@ $$;
 revoke all on function public.clear_student_data() from public;
 revoke all on function public.clear_student_data() from anon;
 grant execute on function public.clear_student_data() to authenticated;
+
+-- ============================================================
+-- Delete my account: removes every row this teacher owns and the
+-- login itself. Called from the app's Settings screen.
+--
+-- Copied from the live database (Database -> Functions -> delete_my_account)
+-- so a rebuild from this file cannot leave Delete account calling a function
+-- that does not exist. SECURITY DEFINER is required: the function deletes from
+-- auth.users, which the caller cannot do directly.
+-- ============================================================
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'You must be signed in.';
+  end if;
+  delete from public.payments where owner_id = v_uid;
+  delete from public.students where owner_id = v_uid;
+  delete from public.profiles where id = v_uid;
+  delete from auth.users where id = v_uid;
+end
+$fn$;
+
+revoke all on function public.delete_my_account() from public;
+revoke all on function public.delete_my_account() from anon;
+grant execute on function public.delete_my_account() to authenticated;
