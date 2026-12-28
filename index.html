@@ -3,14 +3,34 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<!--
+  Security headers. GitHub Pages serves fixed response headers and cannot add
+  X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
+  or a Content-Security-Policy header, so the two that work from markup are set
+  here: the referrer policy, and a CSP that the browser enforces on this page.
+  The CSP is hash-based: script-src allows only this site's own scripts plus the
+  inline script below, so an injected script tag cannot run. If that inline script
+  is ever edited, recompute its sha256 and update the hash here, or the theme
+  and the frame-buster stop loading.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-wSuaT6oSjK/KdMwHf1FFK8ID2LcrYjs/pOHJRHTgD0E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://clcehpzlpufsobvsgrxg.supabase.co; manifest-src 'self'; worker-src 'self'" />
 <title>TuitionDesk — Fee Management for Tuition Teachers</title>
 <meta name="description" content="TuitionDesk is a simple fee management dashboard for private tuition teachers and small coaching centres. Track students, monthly fees, receipts, reminders and reports." />
 <meta name="theme-color" content="#f7f6f3" />
 <script>
-  // The theme is a device preference, not an account one, so it is applied here,
-  // before the first paint: someone who picked dark never sees a white flash,
-  // signed in or not, and the sign-in screen is already dark.
+  // Security: this page must never be framed. GitHub Pages cannot send
+  // X-Frame-Options or a CSP header, so this frame-buster is the fallback that
+  // blocks clickjacking; if the browser refuses the break-out, the page hides.
   (function () {
+    if (window.top !== window.self) {
+      try { window.top.location = window.self.location; }
+      catch (err) { document.documentElement.style.display = "none"; }
+      return;
+    }
+    // The theme is a device preference, not an account one, so it is applied here,
+    // before the first paint: someone who picked dark never sees a white flash,
+    // signed in or not, and the sign-in screen is already dark.
     var theme = "light";
     try {
       if (window.localStorage.getItem("tuitiondesk.theme.v1") === "dark") theme = "dark";
