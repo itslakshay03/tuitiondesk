@@ -10,6 +10,8 @@
 --   3. Creates a profile row automatically for every new signup.
 --   4. Adds load_demo_data(): one click fills an empty account with
 --      22 fictional students and six months of fee records.
+--   5. Puts a length limit on every text column, so one huge string
+--      cannot be stored and then rendered or exported everywhere.
 -- ============================================================
 
 -- ---------- profiles (one row per teacher account) ----------
@@ -79,6 +81,68 @@ create index if not exists students_owner_idx on public.students (owner_id);
 create index if not exists students_owner_archived_idx on public.students (owner_id, archived);
 create index if not exists payments_owner_month_idx on public.payments (owner_id, month);
 create index if not exists payments_student_idx on public.payments (student_id);
+
+-- ---------- text length limits ----------
+-- Nothing in the database used to stop an over-long string from being
+-- stored and then rendered on every screen, printed on a receipt or
+-- exported. Every text column now has a ceiling far above anything the
+-- app can produce. Each constraint is added NOT VALID and then validated,
+-- so this is safe on a database that already holds rows: existing data is
+-- checked, never rewritten, and a limit that a row already breaks fails
+-- loudly on VALIDATE instead of changing anything.
+--
+-- qr_code holds the teacher's UPI picture as a data URL. The browser
+-- shrinks it to at most 720px and switches to JPEG past 700,000
+-- characters, so 1,000,000 is above anything the app can write and no
+-- stored QR can be cut off. See migrations/2026-12-28-text-length-limits.sql
+-- for the same block with the live measurements behind each number.
+alter table public.profiles drop constraint if exists profiles_teacher_name_len;
+alter table public.profiles add constraint profiles_teacher_name_len check (length(teacher_name) <= 120) not valid;
+alter table public.profiles validate constraint profiles_teacher_name_len;
+
+alter table public.profiles drop constraint if exists profiles_centre_name_len;
+alter table public.profiles add constraint profiles_centre_name_len check (length(centre_name) <= 160) not valid;
+alter table public.profiles validate constraint profiles_centre_name_len;
+
+alter table public.profiles drop constraint if exists profiles_upi_id_len;
+alter table public.profiles add constraint profiles_upi_id_len check (length(upi_id) <= 120) not valid;
+alter table public.profiles validate constraint profiles_upi_id_len;
+
+alter table public.profiles drop constraint if exists profiles_qr_code_len;
+alter table public.profiles add constraint profiles_qr_code_len check (length(qr_code) <= 1000000) not valid;
+alter table public.profiles validate constraint profiles_qr_code_len;
+
+alter table public.profiles drop constraint if exists profiles_reminder_note_len;
+alter table public.profiles add constraint profiles_reminder_note_len check (length(reminder_note) <= 2000) not valid;
+alter table public.profiles validate constraint profiles_reminder_note_len;
+
+alter table public.profiles drop constraint if exists profiles_reminder_template_len;
+alter table public.profiles add constraint profiles_reminder_template_len check (length(reminder_template) <= 2000) not valid;
+alter table public.profiles validate constraint profiles_reminder_template_len;
+
+alter table public.students drop constraint if exists students_class_name_len;
+alter table public.students add constraint students_class_name_len check (length(class_name) <= 60) not valid;
+alter table public.students validate constraint students_class_name_len;
+
+alter table public.students drop constraint if exists students_batch_len;
+alter table public.students add constraint students_batch_len check (length(batch) <= 60) not valid;
+alter table public.students validate constraint students_batch_len;
+
+alter table public.students drop constraint if exists students_parent_name_len;
+alter table public.students add constraint students_parent_name_len check (length(parent_name) <= 120) not valid;
+alter table public.students validate constraint students_parent_name_len;
+
+alter table public.students drop constraint if exists students_phone_len;
+alter table public.students add constraint students_phone_len check (length(phone) <= 20) not valid;
+alter table public.students validate constraint students_phone_len;
+
+alter table public.payments drop constraint if exists payments_method_len;
+alter table public.payments add constraint payments_method_len check (length(method) <= 40) not valid;
+alter table public.payments validate constraint payments_method_len;
+
+alter table public.payments drop constraint if exists payments_note_len;
+alter table public.payments add constraint payments_note_len check (length(note) <= 500) not valid;
+alter table public.payments validate constraint payments_note_len;
 
 -- ---------- updated_at bookkeeping ----------
 create or replace function public.td_touch_updated_at()
