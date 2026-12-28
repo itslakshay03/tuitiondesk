@@ -436,6 +436,14 @@
             '<div class="collect-amount paid">' + icons.check + " Paid in full</div></div></div>" +
         "</div>";
 
+    var drawerAction = s.archived
+      ? '<button class="btn" type="button" data-action="restore-student" data-id="' + esc(s.id) + '">' + icons.refresh + "Restore</button>"
+      : (current.remaining > 0
+          ? remindControl(s, dueNow, month, overdue ? overdue.amount : 0, { label: "Remind" })
+          : (current.paid > 0
+              ? '<button class="btn" type="button" data-action="receipt" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.receipt + "Receipt</button>"
+              : ""));
+
     return '<div class="drawer-backdrop" data-action="close-drawer"></div>' +
       '<aside class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + '">' +
         '<div class="drawer-head">' +
@@ -454,18 +462,11 @@
             "<div><dt>" + esc(T.monthLabel(month)) + " status</dt><dd>" + P.statusBadge(current.status) + "</dd></div>" +
           "</dl></div>" +
           collect +
-          '<div class="row">' +
-            (s.archived
-              ? '<button class="btn" type="button" data-action="restore-student" data-id="' + esc(s.id) + '">' + icons.refresh + "Restore</button>"
-              : (current.remaining > 0
-                  ? remindControl(s, dueNow, month, overdue ? overdue.amount : 0, { label: "Remind" })
-                  : (current.paid > 0
-                      ? '<button class="btn" type="button" data-action="receipt" data-id="' + esc(s.id) + '" data-month="' + esc(month) + '">' + icons.receipt + "Receipt</button>"
-                      : "") +
-                    '<button class="link-btn" type="button" data-action="record-payment" data-id="' + esc(s.id) + '" title="Money paid ahead for next month">Advance</button>') +
-                '<button class="btn" type="button" data-action="archive-student" data-id="' + esc(s.id) + '">' + icons.archive + "Archive</button>") +
-            '<button class="btn" type="button" data-action="edit-student" data-id="' + esc(s.id) + '">' + icons.edit + "Edit</button>" +
-          "</div>" +
+          // One contextual action only. Advance, Archive and Edit all live in the
+          // students list, so repeating them inside the drawer just clutters it.
+          (drawerAction
+            ? '<div class="row">' + drawerAction + "</div>"
+            : "") +
           '<div class="drawer-section"><h4>Last 8 months</h4><div class="list" style="padding:0">' + history + "</div></div>" +
           '<div class="drawer-section"><h4>Payment history (' + all.length + ")</h4><div class=\"list\" style=\"padding:0\">" + entries + "</div></div>" +
         "</div>" +
