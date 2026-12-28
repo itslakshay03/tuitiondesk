@@ -437,13 +437,23 @@
     }
   }
 
+  // A spreadsheet reads a cell that starts with =, +, -, @, a tab or a carriage
+  // return as a formula, so a student called "=HYPERLINK(...)" or a note
+  // starting with "+" would run when the exported file is opened. A leading
+  // apostrophe makes the cell plain text; Excel, Sheets and LibreOffice all
+  // hide it, and the cell still reads the same.
+  var CSV_FORMULA_START = /^[=+\-@\t\r]/;
+
+  function csvCell(cell) {
+    var text = cell == null ? "" : String(cell);
+    if (typeof cell === "string" && CSV_FORMULA_START.test(text)) text = "'" + text;
+    if (/[",\n\r]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
+    return text;
+  }
+
   function toCSV(rows) {
     return rows.map(function (row) {
-      return row.map(function (cell) {
-        var text = cell == null ? "" : String(cell);
-        if (/[",\n]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
-        return text;
-      }).join(",");
+      return row.map(csvCell).join(",");
     }).join("\r\n");
   }
 

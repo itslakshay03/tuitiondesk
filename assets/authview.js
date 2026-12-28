@@ -42,7 +42,7 @@
       (type === "email" ? ' inputmode="email" autocapitalize="none" autocomplete="off"' : "") +
       // new-password tells the browser not to drop a saved password in here.
       (type === "password" ? ' autocomplete="new-password"' : "") +
-      ' value="' + esc(value || "") + '"' + (extra === "new-password" ? ' minlength="6"' : "") + " /></div>";
+      ' value="' + esc(value || "") + '"' + (extra === "new-password" ? ' minlength="8"' : "") + " /></div>";
   }
 
   function button(label, extraClass) {
@@ -74,7 +74,7 @@
       alerts() +
       '<form id="auth-signup-form" autocomplete="off">' +
         field("signup-email", "Email", "email", "") +
-        field("signup-password", "Password (at least 6 characters)", "password", "", "new-password") +
+        field("signup-password", "Password (at least 8 characters)", "password", "", "new-password") +
         field("signup-password2", "Confirm password", "password", "", "new-password") +
         button("Create account") +
       "</form>" +
@@ -98,12 +98,15 @@
   }
 
   function viewNewPassword() {
+    var who = "";
+    try { who = (window.TDCloud && window.TDCloud.email()) || ""; } catch (err) { who = ""; }
     return shell(
       "<h1>Set a new password</h1>" +
-      '<p class="auth-lead">Choose a password you have not used here before.</p>' +
+      '<p class="auth-lead">' + (who ? "Signed in as <strong>" + esc(who) + "</strong>. " : "") +
+        "Choose a password you have not used here before.</p>" +
       alerts() +
       '<form id="auth-newpassword-form" autocomplete="off">' +
-        field("newpass-1", "New password", "password", "", "new-password") +
+        field("newpass-1", "New password (at least 8 characters)", "password", "", "new-password") +
         field("newpass-2", "Confirm new password", "password", "", "new-password") +
         button("Save password") +
       "</form>"
@@ -242,7 +245,7 @@
         var email = String(data.get("signup-email") || "").trim();
         var password = String(data.get("signup-password") || "");
         var confirm = String(data.get("signup-password2") || "");
-        if (password.length < 6) throw new Error("Use at least 6 characters for the password.");
+        if (password.length < 8) throw new Error("Use at least 8 characters for the password.");
         if (password !== confirm) throw new Error("The two passwords do not match.");
         var result = await C.signUp(email, password);
         if (result.needsConfirmation) {
@@ -271,7 +274,7 @@
       if (form.id === "auth-newpassword-form") {
         var next = String(data.get("newpass-1") || "");
         var next2 = String(data.get("newpass-2") || "");
-        if (next.length < 6) throw new Error("Use at least 6 characters for the password.");
+        if (next.length < 8) throw new Error("Use at least 8 characters for the password.");
         if (next !== next2) throw new Error("The two passwords do not match.");
         await C.updatePassword(next);
         startApp();
@@ -284,7 +287,8 @@
 
   window.TDAuth = {
     render: render,
-    startWithRecovery: function () { busy = false; render("newpassword"); },
-    startWithError: function (message) { errorText = message; busy = false; render("signin"); }
+    startWithRecovery: function () { busy = false; errorText = ""; notice = ""; render("newpassword"); },
+    startWithError: function (message) { notice = ""; errorText = message; busy = false; render("signin"); },
+    startWithNotice: function (message) { errorText = ""; notice = message; busy = false; render("signin"); }
   };
 })();

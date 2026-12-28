@@ -67,7 +67,8 @@
       "User already registered": "An account with this email already exists. Try signing in instead.",
       "Signups not allowed for this instance": "New sign-ups are turned off for this project.",
       "Email rate limit exceeded": "Too many emails sent just now. Wait a few minutes and try again.",
-      "Password should be at least 6 characters": "Use at least 6 characters for the password.",
+      "Password should be at least 6 characters": "Use at least 8 characters for the password.",
+      "Password should be at least 8 characters": "Use at least 8 characters for the password.",
       "New password should be different from the old password": "That is your current password. Pick a new one."
     };
     return map[text] || text;
@@ -236,16 +237,34 @@
     store(null);
   }
 
-  // Emailed links carry a token_hash (not a redirect). Swap it for a session.
-  async function verifyTokenHash(tokenHash, type) {
+  // Swap a token_hash link for a session, without keeping it yet: the caller
+  // decides whether that session may be used on this device.
+  async function verifyLink(tokenHash, type) {
     var data = await authRequest("/auth/v1/verify", {
       body: { token_hash: tokenHash, type: type || "recovery" }
     });
     var next = normalise(data);
-    if (!next) throw new Error("That link has expired. Ask for a new one.");
-    store(next);
-    await fillUser();
+    if (!next) throw new Error("That link has expired.");
     return next;
+  }
+
+  // Who a token belongs to. This is also the honest test of whether it still
+  // works: a deleted account's token comes back 401.
+  async function userForToken(accessToken) {
+    var me = await authRequest("/auth/v1/user", {
+      method: "GET",
+      headers: { "Authorization": "Bearer " + accessToken }
+    });
+    if (!me || !me.id) throw new Error("That link has expired.");
+    return { id: me.id, email: me.email || "" };
+  }
+
+  // The account already signed in on this device, if its stored token still
+  // works. A dead token is not a session, so it does not block anything.
+  async function liveStoredAccount() {
+    var stored = readStored();
+    if (!stored || !stored.access_token) return null;
+    try { return await userForToken(stored.access_token); } catch (err) { return null; }
   }
 
   async function sendReset(emailAddress) {
@@ -266,27 +285,63 @@
   /* ---------------- recovery / confirmation links ---------------- */
   // Supabase sends people back with tokens in the URL hash, e.g.
   //   #access_token=...&refresh_token=...&type=recovery
-  // Pick them up, store the session and clean the URL so the app's own
-  // #/route hashes keep working.
+  //   #token_hash=...&type=signup
+  //
+  // That URL is attacker-controlled: anyone can send a teacher a link carrying
+  // their own tokens. So a link never signs anybody in by itself. A recovery
+  // link may open a session for the account it names (and only that account);
+  // a signup confirmation is proved and then dropped, and the person signs in
+  // with the password they chose. Nothing here writes to storage: the caller
+  // decides, once it knows which kind of link it has.
   function absorbRedirect() {
     var hash = String(window.location.hash || "");
     if (hash.indexOf("access_token=") === -1 && hash.indexOf("error_description=") === -1 && hash.indexOf("token_hash=") === -1) return null;
     var params = new URLSearchParams(hash.replace(/^#/, ""));
-    var type = params.get("type");
-    var errorDescription = params.get("error_description");
-    var result = { type: type, error: errorDescription || null, tokenHash: params.get("token_hash") || "" };
-    if (params.get("access_token")) {
-      store({
-        access_token: params.get("access_token"),
-        refresh_token: params.get("refresh_token"),
-        expires_at: Number(params.get("expires_at")) || (nowSeconds() + 3600),
-        user: null
-      });
-    }
-    try {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/dashboard");
-    } catch (err) { /* ignore */ }
+    var result = {
+      type: String(params.get("type") || ""),
+      hasError: params.has("error") || params.has("error_description"),
+      tokenHash: String(params.get("token_hash") || ""),
+      accessToken: String(params.get("access_token") || ""),
+      refreshToken: String(params.get("refresh_token") || ""),
+      expiresAt: Number(params.get("expires_at")) || 0
+    };
+    // Take the tokens out of the address bar and the history entry at once, so
+    // they cannot be read back or shared by accident.
+    try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (err) { /* ignore */ }
     return result;
+  }
+
+  function sessionConflict(account) {
+    var err = new Error("This device is already signed in as " + (account.email || "another account") +
+      ". Sign out first, then open the reset link again.");
+    err.code = "session_conflict";
+    return err;
+  }
+
+  // A password-recovery link: the only URL that may open a session. It never
+  // replaces a session that belongs to a different account.
+  async function startRecoveryFromUrl(link) {
+    var next = link.accessToken
+      ? {
+          access_token: link.accessToken,
+          refresh_token: link.refreshToken,
+          expires_at: link.expiresAt || (nowSeconds() + 3600)
+        }
+      : await verifyLink(link.tokenHash, "recovery");
+    var account = await userForToken(next.access_token);
+    var current = await liveStoredAccount();
+    if (current && current.id !== account.id) throw sessionConflict(current);
+    next.user = account;
+    store(next);
+    sessionChecked = true;
+    return account;
+  }
+
+  // A signup confirmation link: prove the address, then forget the session it
+  // hands back, so the person signs in with the password they just chose.
+  async function confirmSignupFromUrl(link) {
+    if (link.accessToken) { await userForToken(link.accessToken); return; }
+    await verifyLink(link.tokenHash, "signup");
   }
 
   /* ---------------- theme (kept on this device only) ---------------- */
@@ -564,12 +619,13 @@
   window.TDCloud = {
     configured: configured,
     absorbRedirect: absorbRedirect,
+    startRecoveryFromUrl: startRecoveryFromUrl,
+    confirmSignupFromUrl: confirmSignupFromUrl,
     restoreSession: restoreSession,
     signIn: signIn,
     signUp: signUp,
     signOut: signOut,
     sendReset: sendReset,
-    verifyTokenHash: verifyTokenHash,
     updatePassword: updatePassword,
     user: user,
     userId: userId,

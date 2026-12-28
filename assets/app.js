@@ -1491,21 +1491,38 @@
       '<p class="small muted">Add your Supabase project URL and anon key to config.js, then reload this page.</p></div>';
   }
 
+  // One fixed sentence for any link that cannot be used. The URL is
+  // attacker-controlled, so its own words are never shown on this screen: a
+  // link could otherwise put any message in front of a teacher on the login
+  // page. It also means a stray "%" in the URL can never throw.
+  var LINK_ERROR = "That link cannot be used. Sign in with your email and password, or ask for a new reset link.";
+
   function bootApp() {
     if (!window.TDCloud || !TDCloud.configured()) { configMissing(); return; }
-    var redirect = TDCloud.absorbRedirect();
-    if (redirect && redirect.tokenHash) {
-      TDCloud.verifyTokenHash(redirect.tokenHash, redirect.type || "recovery").then(function () {
-        if (redirect.type === "recovery") TDAuth.startWithRecovery();
-        else start();
-      }).catch(function (err) {
-        TDAuth.startWithError((err && err.message) || "That link has expired. Ask for a new one.");
-      });
-      return;
-    }
-    if (redirect && redirect.type === "recovery") { TDAuth.startWithRecovery(); return; }
-    if (redirect && redirect.error) {
-      TDAuth.startWithError(decodeURIComponent(String(redirect.error).replace(/\+/g, " ")));
+    var link = TDCloud.absorbRedirect();
+    if (link) {
+      if (link.hasError) { TDAuth.startWithError(LINK_ERROR); return; }
+      if (link.type === "recovery") {
+        // Only a reset link opens a session, and it never replaces a session
+        // that belongs to a different account on this device.
+        TDCloud.startRecoveryFromUrl(link).then(function () {
+          TDAuth.startWithRecovery();
+        }).catch(function (err) {
+          TDAuth.startWithError(err && err.code === "session_conflict" ? err.message : LINK_ERROR);
+        });
+        return;
+      }
+      if (link.type === "signup") {
+        // A signup confirmation proves the address; the session it returns is
+        // dropped, and the teacher signs in with the password they chose.
+        TDCloud.confirmSignupFromUrl(link).then(function () {
+          TDAuth.startWithNotice("Your email is confirmed. Sign in to continue.");
+        }).catch(function () {
+          TDAuth.startWithError(LINK_ERROR);
+        });
+        return;
+      }
+      TDAuth.startWithError(LINK_ERROR);
       return;
     }
     TDCloud.restoreSession().then(function (hasSession) {
