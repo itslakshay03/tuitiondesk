@@ -117,6 +117,19 @@ function studentOptionChecks() {
   check("A2d backup normalization preserves an out-of-list class and batch", normalized.students[0].className === "Class 7" && normalized.students[0].batch === "Batch D", JSON.stringify(normalized.students[0]));
   TD.ui.showArchived = true;
   check("A2e archived legacy values remain available when archived students are shown", TD.classList().includes("Class 6") && TD.batchList().includes("Batch Z"), JSON.stringify({ classes: TD.classList(), batches: TD.batchList() }));
+
+  const supported = new Set(["Class 9", "Class 10", "Class 11", "Class 12"]);
+  const schemaFunction = read("schema.sql").match(/create or replace function public\.load_demo_data\(\)([\s\S]*?)\$fn\$;/i);
+  const schemaClasses = schemaFunction ? [...schemaFunction[1].matchAll(/'Class \d+'/g)].map((m) => m[0].slice(1, -1)) : [];
+  check("A2f server demo seed has 22 students, all in Classes 9–12", schemaClasses.length === 22 && schemaClasses.every((c) => supported.has(c)), JSON.stringify(schemaClasses));
+
+  const migrationFunction = read("migrations/2026-12-29-demo-classes-9-12.sql").match(/create or replace function public\.load_demo_data\(\)([\s\S]*?)\$fn\$;/i);
+  const migrationClasses = migrationFunction ? [...migrationFunction[1].matchAll(/'Class \d+'/g)].map((m) => m[0].slice(1, -1)) : [];
+  check("A2g live demo migration matches the supported class range", migrationClasses.length === 22 && migrationClasses.every((c) => supported.has(c)) && JSON.stringify(migrationClasses) === JSON.stringify(schemaClasses), JSON.stringify(migrationClasses));
+
+  const assetSeed = read("assets/data.js").match(/var STUDENTS = \[([\s\S]*?)\n  \];/);
+  const assetClasses = assetSeed ? [...assetSeed[1].matchAll(/"Class \d+"/g)].map((m) => m[0].slice(1, -1)) : [];
+  check("A2h client demo seed has 22 students, all in Classes 9–12", assetClasses.length === 22 && assetClasses.every((c) => supported.has(c)), JSON.stringify(assetClasses));
 }
 
 /* ====================================================================== *
