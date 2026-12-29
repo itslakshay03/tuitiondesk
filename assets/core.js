@@ -390,18 +390,26 @@
     return out;
   }
 
+  // Canonical student choices. Filters start with these even when no current
+  // student uses one, then append legacy/custom values already in the account
+  // so old records remain visible and can still be filtered without rewriting.
+  var CLASS_OPTIONS = ["Class 9", "Class 10", "Class 11", "Class 12"];
+  var BATCH_OPTIONS = ["Batch A", "Batch B", "Batch C"];
+
   function filterPool() {
     return ui.showArchived ? db.students : activeStudents();
   }
 
-  function classList() {
-    return Array.from(new Set(filterPool().map(function (s) { return s.className; }).filter(Boolean)))
-      .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+  function listedValues(canonical, field) {
+    var extras = Array.from(new Set(filterPool().map(function (s) { return s[field]; }).filter(function (value) {
+      return value && canonical.indexOf(value) === -1;
+    }))).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+    return canonical.concat(extras);
   }
 
-  function batchList() {
-    return Array.from(new Set(filterPool().map(function (s) { return s.batch; }).filter(Boolean))).sort();
-  }
+  function classList() { return listedValues(CLASS_OPTIONS, "className"); }
+
+  function batchList() { return listedValues(BATCH_OPTIONS, "batch"); }
 
   function collectionStats() {
     var month = ui.feeMonth;
@@ -555,6 +563,8 @@
     duesBefore: duesBefore,
     recentPayments: recentPayments,
     lastMonths: lastMonths,
+    CLASS_OPTIONS: CLASS_OPTIONS.slice(),
+    BATCH_OPTIONS: BATCH_OPTIONS.slice(),
     classList: classList,
     batchList: batchList,
     getDB: function () { return db; },
