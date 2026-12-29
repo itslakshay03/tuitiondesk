@@ -487,8 +487,8 @@
   // The classes and batches the form offers. A student saved with something else
   // (typed before these were dropdowns) keeps their own value as an option, so
   // opening and saving an old record never blanks or rewrites it.
-  var CLASS_OPTIONS = ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"];
-  var BATCH_OPTIONS = ["Batch A", "Batch B", "Batch C"];
+  var CLASS_OPTIONS = T.CLASS_OPTIONS;
+  var BATCH_OPTIONS = T.BATCH_OPTIONS;
 
   function optionList(id, name, current, options, placeholder, required) {
     var value = String(current == null ? "" : current);
