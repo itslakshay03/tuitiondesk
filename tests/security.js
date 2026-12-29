@@ -98,6 +98,28 @@ function csvChecks() {
 }
 
 /* ====================================================================== *
+ * A2. Student options: canonical lists plus preserved legacy values
+ * ====================================================================== */
+
+function studentOptionChecks() {
+  section("A2. Student class and batch options (assets/core.js)");
+  const TD = loadCore();
+  check("A2a canonical class choices are 9–12", JSON.stringify(TD.CLASS_OPTIONS) === JSON.stringify(["Class 9", "Class 10", "Class 11", "Class 12"]), JSON.stringify(TD.CLASS_OPTIONS));
+  check("A2b canonical batch choices are A–C", JSON.stringify(TD.BATCH_OPTIONS) === JSON.stringify(["Batch A", "Batch B", "Batch C"]), JSON.stringify(TD.BATCH_OPTIONS));
+
+  TD.setDB({ students: [
+    { id: "new", name: "New", className: "Class 10", batch: "Batch B" },
+    { id: "old", name: "Old", className: "Class 7", batch: "Batch D" },
+    { id: "archived", name: "Archived", className: "Class 6", batch: "Batch Z", archived: true },
+  ], payments: [] });
+  check("A2c active filters list canonical choices and retain legacy values", JSON.stringify(TD.classList()) === JSON.stringify(["Class 9", "Class 10", "Class 11", "Class 12", "Class 7"]) && JSON.stringify(TD.batchList()) === JSON.stringify(["Batch A", "Batch B", "Batch C", "Batch D"]), JSON.stringify({ classes: TD.classList(), batches: TD.batchList() }));
+  const normalized = TD.normalise({ students: [{ id: "old", name: "Old", className: "Class 7", batch: "Batch D" }] });
+  check("A2d backup normalization preserves an out-of-list class and batch", normalized.students[0].className === "Class 7" && normalized.students[0].batch === "Batch D", JSON.stringify(normalized.students[0]));
+  TD.ui.showArchived = true;
+  check("A2e archived legacy values remain available when archived students are shown", TD.classList().includes("Class 6") && TD.batchList().includes("Batch Z"), JSON.stringify({ classes: TD.classList(), batches: TD.batchList() }));
+}
+
+/* ====================================================================== *
  * B. Links and sessions: a fake Supabase and a fake localStorage
  * ====================================================================== */
 
@@ -498,6 +520,7 @@ async function guarded(name, fn) {
 (async () => {
   console.log("TuitionDesk security suite — " + new Date().toISOString());
   await guarded("A", csvChecks);
+  await guarded("A2", studentOptionChecks);
   await guarded("B", linkChecks);
   await guarded("C", pageChecks);
 
